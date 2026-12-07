@@ -2511,7 +2511,7 @@ export function ShowbizMagazineMvu({
               type="button"
               onClick={() =>
                 handleQuickAction(
-                  '(cập nhật MVU theo chính văn: rà soát toàn bộ diễn biến chính văn để cập nhật đầy đủ mọi nhân vật trong nhóm đã tương tác trực tiếp vào Bạn Bè của <mvu_state> kèm điểm/mức độ và mô tả tóm tắt ngắn gọn; tuyệt đối KHÔNG đưa nhân vật chỉ ở [Sổ tuyến ẩn] hay nhắc tên gián tiếp vào Bạn Bè.)',
+                  '(cập nhật MVU theo chính văn: rà soát CHỈ diễn biến và sự thật có thật trong chính văn hiện tại để cập nhật <mvu_state>, bao gồm địa điểm hiện đại khớp bối cảnh (VD: "Los Angeles, USA" nếu chưa đổi nơi khác), tài chính ($), dự án và đầy đủ mọi nhân vật trong nhóm đã tương tác trực tiếp vào Bạn Bè (relations) kèm điểm/mức độ và mô tả tóm tắt ngắn gọn. Trường nào chưa có trong chính văn thì giữ nguyên hoặc để ""; tuyệt đối KHÔNG đưa nhân vật chỉ ở [Sổ tuyến ẩn], nhắc tên gián tiếp, hay tự bịa chi tiết từ thể loại cổ trang/khác.)',
                 )
               }
               title="Chèn lệnh cập nhật MVU theo chính văn vào khung nhập"

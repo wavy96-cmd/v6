@@ -1514,7 +1514,9 @@ export function MvuPanelModal({
       ? 'Chưa ghi nhận Linh Thạch'
       : flavor === 'one_piece'
         ? 'Chưa ghi nhận Berry'
-        : 'Chưa ghi nhận ngân lượng';
+        : flavor === 'wuxia'
+          ? 'Chưa ghi nhận ngân lượng'
+          : 'Chưa ghi nhận tài chính';
   })();
 
   const inferredReputation =
@@ -1524,7 +1526,9 @@ export function MvuPanelModal({
       ? 'Đạo Tâm Ổn Định · Sát Nghiệp 0'
       : flavor === 'one_piece'
         ? 'Chưa có lệnh truy nã'
-        : 'Hiệp Nghĩa 0 · Ác Danh 0');
+        : flavor === 'wuxia'
+          ? 'Hiệp Nghĩa 0 · Ác Danh 0'
+          : 'Chưa ghi nhận danh vọng');
 
   const hpStat = vitals?.hp || { current: 100, max: 100 };
   const qiStat = vitals?.qi || { current: 100, max: 100 };
@@ -1541,19 +1545,25 @@ export function MvuPanelModal({
       ? `Chính văn chưa ghi nhận tâm pháp nội công, võ học cổ phổ, chiêu thức hay khinh công nào của ${displayName}.`
       : flavor === 'one_piece'
         ? `Chính văn chưa ghi nhận chiêu thức Trái Ác Quỷ, Haki, kiếm thuật hay tuyệt kỹ chiến đấu nào của ${displayName}.`
-        : `Chính văn chưa ghi nhận tâm pháp, công pháp, thần thông hay chiêu thức nào của ${displayName}.`;
+        : flavor === 'xianxia'
+          ? `Chính văn chưa ghi nhận tâm pháp, công pháp, thần thông hay chiêu thức nào của ${displayName}.`
+          : `Chính văn chưa ghi nhận kỹ năng hay chuyên môn nổi bật nào của ${displayName}.`;
 
   const emptyInventoryText =
     flavor === 'wuxia'
       ? 'Hành trang hiện chưa ghi nhận ngân lượng, đan dược, binh khí, bí kíp hay vật phẩm nào.'
       : flavor === 'one_piece'
         ? 'Hành trang hiện chưa ghi nhận Berry, vũ khí, Log Pose, Vivre Card hay vật phẩm hải trình nào.'
-        : 'Hành trang hiện chưa ghi nhận linh thạch, đan dược, pháp bảo, bí kíp hay vật phẩm nào.';
+        : flavor === 'xianxia'
+          ? 'Hành trang hiện chưa ghi nhận linh thạch, đan dược, pháp bảo, bí kíp hay vật phẩm nào.'
+          : 'Hiện chưa ghi nhận tài sản hay vật phẩm nào trong mạch truyện.';
 
   const emptyRelationsText =
     flavor === 'one_piece'
       ? 'Chưa có đồng đội, băng hải tặc, hải quân hay thế lực nào được ghi nhận trong mạch truyện tới trang này.'
-      : 'Chưa có NPC hoặc môn phái, bang hội, thế lực nào được ghi nhận trong mạch truyện tới trang này.';
+      : flavor === 'wuxia' || flavor === 'xianxia'
+        ? 'Chưa có NPC hoặc môn phái, bang hội, thế lực nào được ghi nhận trong mạch truyện tới trang này.'
+        : 'Chưa có nhân vật hay đối tác nào được ghi nhận trong mạch truyện tới trang này.';
 
   if (isOnePiece) {
     return createPortal(

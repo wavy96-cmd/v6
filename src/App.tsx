@@ -183,6 +183,7 @@ import {
   normalizeContextConfig,
   resolveContextForTransition,
 } from './utils/contextNote';
+import { filterWorldLorebookForGenre } from './utils/lorebook';
 import {
   buildFallbackVisualMemoryLog,
   extractLkChoicesFromText,
@@ -210,6 +211,7 @@ import {
   getActiveCompanionFromState,
   getStoryBoundCompanionFromState,
   hasSubstantialShowbizPhoneData,
+  inferWorldGenreFromBackupPayload,
   loadAutoSaveFromIndexedDb,
   loadBackupTrackingMeta,
   loadBackupTrackingMetaFromIndexedDb,
@@ -7755,9 +7757,13 @@ export default function App() {
         dramaLevel: payload.dramaLevel,
         eraLabel: payload.startClock.eraLabel || undefined,
         openingScenario: payload.openingScenario || undefined,
-        ...(Array.isArray(payload.lorebook) && payload.lorebook.length > 0
-          ? { lorebook: payload.lorebook }
-          : {}),
+        ...(() => {
+          const filteredLore = filterWorldLorebookForGenre(
+            payload.lorebook,
+            payload.genre,
+          );
+          return filteredLore.length > 0 ? { lorebook: filteredLore } : {};
+        })(),
         ...(payload.pokemonStarter
           ? { pokemonStarter: payload.pokemonStarter }
           : {}),
@@ -8223,20 +8229,24 @@ export default function App() {
           : {}),
         ...(initialStartingRelease ? { musicReleases: [initialStartingRelease] } : {}),
       };
-      const startStyleSync = applyAutoGenreProseStyleToPreset(prev.tawaPreset, {
-        genre: payload.genre,
-        genreLabel: payload.genreLabel,
-        worldName: payload.worldName,
-        setting: payload.setting,
-        rules: payload.rules,
-        openingScenario: payload.openingScenario,
-        lorebook: payload.lorebook,
-        playerRole: payload.mc.role,
-        playerDesc: payload.mc.description,
-        enableMartialSystem: payload.enableMartialSystem,
-        cultivationKind: detectedCultKind,
-        explicitLobbySelection: true,
-      });
+      const startStyleSync = applyAutoGenreProseStyleToPreset(
+        prev.tawaPreset,
+        {
+          genre: payload.genre,
+          genreLabel: payload.genreLabel,
+          worldName: payload.worldName,
+          setting: payload.setting,
+          rules: payload.rules,
+          openingScenario: payload.openingScenario,
+          lorebook: nextWorld.lorebook,
+          playerRole: payload.mc.role,
+          playerDesc: payload.mc.description,
+          enableMartialSystem: payload.enableMartialSystem,
+          cultivationKind: detectedCultKind,
+          explicitLobbySelection: true,
+        },
+        { disableOffGenreCustomModules: true },
+      );
       const draftStateForPhone: ArkState = {
         ...prev,
         checkpoint,
@@ -8330,14 +8340,18 @@ export default function App() {
       silent?: boolean;
     }) => {
       const prev = stateRef.current;
-      const synced = applyAutoGenreProseStyleToPreset(prev.tawaPreset, {
-        genre: ctx.genre,
-        enableMartialSystem: ctx.enableMartialSystem,
-        worldName: ctx.worldName,
-        setting: ctx.setting,
-        rules: ctx.rules,
-        explicitLobbySelection: true,
-      });
+      const synced = applyAutoGenreProseStyleToPreset(
+        prev.tawaPreset,
+        {
+          genre: ctx.genre,
+          enableMartialSystem: ctx.enableMartialSystem,
+          worldName: ctx.worldName,
+          setting: ctx.setting,
+          rules: ctx.rules,
+          explicitLobbySelection: true,
+        },
+        { disableOffGenreCustomModules: true },
+      );
       if (!synced.changed) return;
       userMutatedBeforeRestoreRef.current = true;
       const nextState: ArkState = {
@@ -9137,15 +9151,19 @@ export default function App() {
       }
 
       const data = parsedRes.data;
-      const savedState =
+      const wrappedInner =
         data.savedState && typeof data.savedState === 'object'
           ? (data.savedState as Record<string, unknown>)
-          : null;
-      const root: Record<string, unknown> = savedState
-        ? { ...data, ...savedState }
+          : data.state && typeof data.state === 'object'
+            ? (data.state as Record<string, unknown>)
+            : data.payload && typeof data.payload === 'object'
+              ? (data.payload as Record<string, unknown>)
+              : null;
+      const root: Record<string, unknown> = wrappedInner
+        ? { ...data, ...wrappedInner }
         : data;
 
-      const extracted = ensureUniqueTurnIds(extractTurnsFromObject(data));
+      const extracted = ensureUniqueTurnIds(extractTurnsFromObject(root));
       activeStoryCompanionIdRef.current = null;
       turnPreClockRef.current.clear();
       const importedHasCustomContext = Boolean(
@@ -9159,29 +9177,54 @@ export default function App() {
       );
 
       setState((prev) => {
+        const fresh = createInitialState();
+        const inferredGenre = inferWorldGenreFromBackupPayload(root, extracted);
+        const rawRootWorld =
+          root.world && typeof root.world === 'object'
+            ? (root.world as Partial<WorldInfo>)
+            : null;
+        const resolvedGenre = rawRootWorld?.genre || inferredGenre;
+        const filteredImportedLorebook = filterWorldLorebookForGenre(
+          rawRootWorld?.lorebook,
+          resolvedGenre,
+        );
+
         const nextPlayer: PlayerInfo =
           root.player && typeof root.player === 'object'
             ? {
-                name: '',
-                pronoun: '',
+                ...fresh.player,
                 ...(root.player as Partial<PlayerInfo>),
               }
-            : prev.player;
-        const nextWorld: WorldInfo =
-          root.world && typeof root.world === 'object'
-            ? {
-                name: '',
-                ...(root.world as Partial<WorldInfo>),
-              }
-            : prev.world;
+            : fresh.player;
+        const nextWorld: WorldInfo = rawRootWorld
+          ? {
+              ...fresh.world,
+              name: '',
+              ...rawRootWorld,
+              ...(resolvedGenre ? { genre: resolvedGenre } : {}),
+              lorebook:
+                filteredImportedLorebook.length > 0
+                  ? filteredImportedLorebook
+                  : undefined,
+            }
+          : {
+              ...fresh.world,
+              name:
+                resolvedGenre === 'showbiz'
+                  ? 'Showbiz Hiện đại'
+                  : resolvedGenre === 'dong_kinh'
+                    ? 'Đông Kinh Mộng Hoa Lục'
+                    : fresh.world.name,
+              ...(resolvedGenre ? { genre: resolvedGenre } : {}),
+            };
         const nextConfig =
           root.config && typeof root.config === 'object'
             ? { ...prev.config, ...(root.config as Partial<AppConfig>) }
             : prev.config;
         const baseImportedPreset =
           root.tawaPreset && typeof root.tawaPreset === 'object'
-            ? normalizeTawaPreset(root.tawaPreset, prev.tawaPreset)
-            : prev.tawaPreset;
+            ? normalizeTawaPreset(root.tawaPreset)
+            : fresh.tawaPreset;
 
         const rawImportedMemory = root.memory
           ? normalizeMemoryConfig(root.memory)
@@ -9241,13 +9284,16 @@ export default function App() {
         );
 
         const importedIsShowbiz =
-          Boolean(root.showbizPhone) ||
+          resolvedGenre === 'showbiz' ||
+          hasSubstantialShowbizPhoneData(nextShowbizPhone) ||
           extracted.some((t) => Boolean(t?.mvuState?.showbiz)) ||
           /showbiz|giải\s*trí|idol|ca\s*sĩ|rapper/i.test(
             `${nextWorld.name || ''} ${nextWorld.setting || ''} ${nextPlayer.role || ''}`,
           );
         const sanitizedImportedTurns = sanitizeTurnsMvuSnapshots(extracted, {
           isShowbiz: importedIsShowbiz,
+          worldGenre: resolvedGenre,
+          defaultLocation: importedIsShowbiz ? 'Los Angeles, USA' : undefined,
           mcName: nextPlayer.name,
           player: nextPlayer,
           showbizPhone: nextShowbizPhone,
@@ -9257,7 +9303,7 @@ export default function App() {
         }).turns;
 
         const resolvedImportContext = resolveContextForTransition({
-          currentContext: prev.context,
+          currentContext: fresh.context,
           incomingContext:
             root.context && typeof root.context === 'object'
               ? (root.context as Partial<ContextConfig>)
@@ -9287,6 +9333,7 @@ export default function App() {
             showbizPhone: nextShowbizPhone,
             turns: sanitizedImportedTurns,
           },
+          { disableOffGenreCustomModules: true },
         );
         const nextPreset = importStyleSync.preset;
 
@@ -9329,9 +9376,15 @@ export default function App() {
               })()
             : prev.storyImage;
 
-        const importedCompanionMemories: Record<string, MemoryManagerConfig> = {
-          ...(prev.companionMemories || {}),
-        };
+        // Cô lập hoàn toàn trạng thái Đồng hành / Bộ nhớ / Portrait / Điện thoại theo file backup vừa nạp
+        const importedCompanions: CompanionProfile[] =
+          Array.isArray(root.companions) && root.companions.length > 0
+            ? (root.companions as Partial<CompanionProfile>[]).map((c) =>
+                normalizeCompanionProfile(c),
+              )
+            : fresh.companions;
+
+        const importedCompanionMemories: Record<string, MemoryManagerConfig> = {};
         if (
           root.companionMemories &&
           typeof root.companionMemories === 'object'
@@ -9344,9 +9397,7 @@ export default function App() {
           }
         }
 
-        const importedCompanionPortraits: Record<string, PortraitBankConfig> = {
-          ...(prev.companionPortraits || {}),
-        };
+        const importedCompanionPortraits: Record<string, PortraitBankConfig> = {};
         if (
           root.companionPortraits &&
           typeof root.companionPortraits === 'object'
@@ -9359,9 +9410,7 @@ export default function App() {
           }
         }
 
-        const importedCompanionContexts: Record<string, ContextConfig> = {
-          ...(prev.companionContexts || {}),
-        };
+        const importedCompanionContexts: Record<string, ContextConfig> = {};
         if (
           root.companionContexts &&
           typeof root.companionContexts === 'object'
@@ -9372,28 +9421,25 @@ export default function App() {
             if (!cid) continue;
             importedCompanionContexts[cid] = normalizeContextConfig(
               rawCtx,
-              prev.context,
+              fresh.context,
             );
           }
         }
 
-        const importedCompanions: CompanionProfile[] = (() => {
-          if (!Array.isArray(root.companions) || !root.companions.length) {
-            return prev.companions;
+        const importedCompanionPhones: Record<string, ShowbizPhoneState> = {};
+        if (
+          root.companionPhones &&
+          typeof root.companionPhones === 'object'
+        ) {
+          for (const [cid, rawPhone] of Object.entries(
+            root.companionPhones as Record<string, unknown>,
+          )) {
+            if (!cid) continue;
+            importedCompanionPhones[cid] = normalizeShowbizPhoneState(rawPhone);
           }
-          const normalized = (root.companions as Partial<CompanionProfile>[]).map(
-            (c) => normalizeCompanionProfile(c),
-          );
-          const importedIds = new Set(normalized.map((c) => c.id));
-          const keptPrev = (prev.companions || []).filter(
-            (c) => !importedIds.has(c.id),
-          );
-          return [...normalized, ...keptPrev];
-        })();
+        }
 
-        const importedCompanionStories: Record<string, Turn[]> = {
-          ...(prev.companionStories || {}),
-        };
+        const importedCompanionStories: Record<string, Turn[]> = {};
         if (
           root.companionStories &&
           typeof root.companionStories === 'object'
@@ -9402,9 +9448,33 @@ export default function App() {
             root.companionStories as Record<string, unknown>,
           )) {
             if (!cid || !Array.isArray(rawTurns)) continue;
-            importedCompanionStories[cid] = ensureUniqueTurnIds(
+            const matchedComp = importedCompanions.find((c) => c.id === cid);
+            const compGenre = inferWorldGenreFromBackupPayload(
+              {
+                world: {
+                  genre:
+                    matchedComp?.worldSetting && /showbiz|giải\s*trí/i.test(matchedComp.worldSetting)
+                      ? 'showbiz'
+                      : resolvedGenre,
+                  setting: matchedComp?.worldSetting,
+                  rules: matchedComp?.worldRules,
+                },
+                showbizPhone: importedCompanionPhones[cid],
+              },
               rawTurns as Turn[],
             );
+            importedCompanionStories[cid] = sanitizeTurnsMvuSnapshots(
+              ensureUniqueTurnIds(rawTurns as Turn[]),
+              {
+                isShowbiz: compGenre === 'showbiz',
+                worldGenre: compGenre,
+                defaultLocation:
+                  compGenre === 'showbiz' ? 'Los Angeles, USA' : undefined,
+                mcName: matchedComp?.mc?.name || nextPlayer.name,
+                player: nextPlayer,
+                showbizPhone: importedCompanionPhones[cid],
+              },
+            ).turns;
           }
         }
 
@@ -9412,22 +9482,106 @@ export default function App() {
           typeof root.activeCompanionId === 'string' &&
           importedCompanions.some((c) => c.id === root.activeCompanionId)
             ? root.activeCompanionId
-            : prev.activeCompanionId;
+            : importedCompanions[0]?.id || fresh.activeCompanionId;
 
-        const importedAnimeJourneyHistory: AnimeJourneyPack[] = (() => {
-          const fromFile = normalizeAnimeJourneyHistory(
-            root.animeJourneyHistory,
-          );
-          if (!fromFile.length) return prev.animeJourneyHistory || [];
-          let merged = prev.animeJourneyHistory || [];
-          for (let i = fromFile.length - 1; i >= 0; i--) {
-            merged = upsertAnimeJourneyHistory(merged, fromFile[i]);
-          }
-          return merged;
-        })();
+        const importedActiveStoryCompanionId =
+          typeof root.activeStoryCompanionId === 'string' &&
+          importedCompanions.some((c) => c.id === root.activeStoryCompanionId)
+            ? root.activeStoryCompanionId
+            : null;
+        if (importedActiveStoryCompanionId) {
+          activeStoryCompanionIdRef.current = importedActiveStoryCompanionId;
+        }
+
+        const importedAnimeJourneyHistory: AnimeJourneyPack[] = Array.isArray(
+          root.animeJourneyHistory,
+        )
+          ? normalizeAnimeJourneyHistory(root.animeJourneyHistory)
+          : [];
+
+        const importedSlots = Array.isArray(root.slots)
+          ? root.slots
+              .filter(
+                (slotItem): slotItem is Record<string, unknown> =>
+                  Boolean(slotItem && typeof slotItem === 'object'),
+              )
+              .map((slotItem) => {
+                const rawSlotWorld =
+                  slotItem.world && typeof slotItem.world === 'object'
+                    ? (slotItem.world as Partial<WorldInfo>)
+                    : undefined;
+                const slotTurnsRaw = Array.isArray(slotItem.turns)
+                  ? ensureUniqueTurnIds(slotItem.turns as Turn[])
+                  : [];
+                const slotGenre =
+                  rawSlotWorld?.genre ||
+                  inferWorldGenreFromBackupPayload(slotItem, slotTurnsRaw);
+                const slotIsShowbiz =
+                  slotGenre === 'showbiz' ||
+                  slotTurnsRaw.some((t) => Boolean(t?.mvuState?.showbiz));
+                const slotPhone = slotItem.showbizPhone
+                  ? normalizeShowbizPhoneState(slotItem.showbizPhone)
+                  : undefined;
+                const sanitizedSlotTurns = sanitizeTurnsMvuSnapshots(slotTurnsRaw, {
+                  isShowbiz: slotIsShowbiz,
+                  worldGenre: slotGenre,
+                  defaultLocation: slotIsShowbiz ? 'Los Angeles, USA' : undefined,
+                  showbizPhone: slotPhone,
+                }).turns;
+                const filteredSlotLore = filterWorldLorebookForGenre(
+                  rawSlotWorld?.lorebook,
+                  slotGenre,
+                );
+                const cleanSlotWorld: WorldInfo | undefined = rawSlotWorld
+                  ? {
+                      ...rawSlotWorld,
+                      name: rawSlotWorld.name || '',
+                      ...(slotGenre && !rawSlotWorld.genre ? { genre: slotGenre } : {}),
+                      lorebook:
+                        filteredSlotLore.length > 0 ? filteredSlotLore : undefined,
+                    }
+                  : undefined;
+                const cleanSlotPreset =
+                  slotItem.tawaPreset && typeof slotItem.tawaPreset === 'object'
+                    ? applyAutoGenreProseStyleToPreset(
+                        normalizeTawaPreset(slotItem.tawaPreset),
+                        {
+                          genre: slotGenre,
+                          genreLabel: rawSlotWorld?.genreLabel,
+                          worldName: rawSlotWorld?.name,
+                          setting: rawSlotWorld?.setting,
+                          rules: rawSlotWorld?.rules,
+                          openingScenario: rawSlotWorld?.openingScenario,
+                          lorebook: filteredSlotLore,
+                          showbizPhone: slotPhone,
+                          turns: sanitizedSlotTurns,
+                        },
+                        { disableOffGenreCustomModules: true },
+                      ).preset
+                    : undefined;
+                return {
+                  ...(slotItem as unknown as ArkState['slots'][number]),
+                  ...(cleanSlotWorld ? { world: cleanSlotWorld } : {}),
+                  ...(cleanSlotPreset ? { tawaPreset: cleanSlotPreset } : {}),
+                  ...(slotItem.memory
+                    ? { memory: normalizeMemoryConfig(slotItem.memory) }
+                    : {}),
+                  ...(slotItem.portraitBank
+                    ? { portraitBank: normalizePortraitBank(slotItem.portraitBank) }
+                    : {}),
+                  ...(slotPhone ? { showbizPhone: slotPhone } : {}),
+                  turns: sanitizedSlotTurns,
+                };
+              })
+          : [newSlot, ...prev.slots];
+
+        const resolvedSlots =
+          Array.isArray(root.slots) && importedSlots.length === 0 && sanitizedImportedTurns.length > 0
+            ? [newSlot]
+            : importedSlots;
 
         const importedNextState: ArkState = {
-          ...prev,
+          ...fresh,
           checkpoint: {
             savedAt: new Date().toISOString(),
             turns: deepCloneSafe(prev.turns),
@@ -9441,6 +9595,22 @@ export default function App() {
             activeCompanionId: prev.activeCompanionId,
             tawaPreset: deepCloneSafe(prev.tawaPreset),
           },
+          streamEnabled:
+            typeof root.streamEnabled === 'boolean'
+              ? root.streamEnabled
+              : prev.streamEnabled,
+          longProseEnabled:
+            typeof root.longProseEnabled === 'boolean'
+              ? root.longProseEnabled
+              : prev.longProseEnabled,
+          hideBottomNav:
+            typeof root.hideBottomNav === 'boolean'
+              ? root.hideBottomNav
+              : prev.hideBottomNav,
+          lobbyBgDataUrl:
+            typeof root.lobbyBgDataUrl === 'string'
+              ? root.lobbyBgDataUrl
+              : prev.lobbyBgDataUrl,
           player: nextPlayer,
           world: nextWorld,
           config: nextConfig,
@@ -9456,14 +9626,19 @@ export default function App() {
           showbizPhone: nextShowbizPhone,
           companionPortraits: importedCompanionPortraits,
           companionContexts: importedCompanionContexts,
+          companionPhones: importedCompanionPhones,
           animeJourneyHistory: importedAnimeJourneyHistory,
           turns: sanitizedImportedTurns,
-          activeStoryCompanionId: null,
-          activeSlotId: newSlot.id,
+          activeStoryCompanionId: importedActiveStoryCompanionId,
+          activeSlotId: Array.isArray(root.slots)
+            ? typeof root.activeSlotId === 'string'
+              ? root.activeSlotId
+              : resolvedSlots[0]?.id || null
+            : newSlot.id,
           currentPage: sanitizedImportedTurns.length
             ? sanitizedImportedTurns.length - 1
             : 0,
-          slots: [newSlot, ...prev.slots],
+          slots: resolvedSlots,
           activeView: 'chat',
         };
         userMutatedBeforeRestoreRef.current = true;
@@ -12327,6 +12502,7 @@ export default function App() {
                   const prev = stateRef.current;
                   const s = prev.slots[idx];
                   if (!s) return;
+                  const fresh = createInitialState();
                   userMutatedBeforeRestoreRef.current = true;
                   const restoredBoundId =
                     typeof s.activeStoryCompanionId === 'string' &&
@@ -12347,10 +12523,32 @@ export default function App() {
                   );
                   const nextPlayer: PlayerInfo = s.player
                     ? { ...s.player }
-                    : prev.player;
+                    : fresh.player;
+                  const slotInferredGenre =
+                    s.world?.genre ||
+                    inferWorldGenreFromBackupPayload(
+                      s as unknown as Record<string, unknown>,
+                      rawLoadedTurns,
+                    );
+                  const filteredSlotLorebook = filterWorldLorebookForGenre(
+                    s.world?.lorebook,
+                    slotInferredGenre,
+                  );
                   const nextWorld: WorldInfo = s.world
-                    ? { ...s.world }
-                    : prev.world;
+                    ? {
+                        ...s.world,
+                        ...(slotInferredGenre && !s.world.genre
+                          ? { genre: slotInferredGenre }
+                          : {}),
+                        lorebook:
+                          filteredSlotLorebook.length > 0
+                            ? filteredSlotLorebook
+                            : undefined,
+                      }
+                    : {
+                        ...fresh.world,
+                        ...(slotInferredGenre ? { genre: slotInferredGenre } : {}),
+                      };
                   const nextMemory = s.memory
                     ? normalizeMemoryConfig(s.memory)
                     : createDefaultMemoryConfig({
@@ -12390,7 +12588,8 @@ export default function App() {
                     getStoryClockDayKey(nextMemory.storyClock),
                   );
                   const slotIsShowbiz =
-                    Boolean(s.showbizPhone) ||
+                    nextWorld.genre === 'showbiz' ||
+                    hasSubstantialShowbizPhoneData(nextPhone) ||
                     rawLoadedTurns.some((t) => Boolean(t?.mvuState?.showbiz)) ||
                     /showbiz|giải\s*trí|idol|ca\s*sĩ|rapper/i.test(
                       `${nextWorld.name || ''} ${nextWorld.setting || ''} ${nextPlayer.role || ''}`,
@@ -12399,6 +12598,10 @@ export default function App() {
                     rawLoadedTurns,
                     {
                       isShowbiz: slotIsShowbiz,
+                      worldGenre: nextWorld.genre,
+                      defaultLocation: slotIsShowbiz
+                        ? 'Los Angeles, USA'
+                        : undefined,
                       mcName: nextPlayer.name,
                       player: nextPlayer,
                       showbizPhone: nextPhone,
@@ -12410,7 +12613,7 @@ export default function App() {
                   );
                   const loadedTurns = sanitizedSlotTurns.turns;
                   const resolvedSlotContext = resolveContextForTransition({
-                    currentContext: prev.context,
+                    currentContext: fresh.context,
                     incomingContext: s.context || null,
                     world: nextWorld,
                     player: nextPlayer,
@@ -12419,20 +12622,9 @@ export default function App() {
                     memory: nextMemory,
                     turns: loadedTurns,
                   });
-                  const nextSlotsAfterLoad = sanitizedSlotTurns.changed
-                    ? prev.slots.map((slotItem, slotIdx) =>
-                        slotIdx === idx
-                          ? {
-                              ...slotItem,
-                              turns: loadedTurns,
-                              savedAt: new Date().toISOString(),
-                            }
-                          : slotItem,
-                      )
-                    : prev.slots;
                   const baseLoadedSlotPreset = s.tawaPreset
-                    ? normalizeTawaPreset(s.tawaPreset, prev.tawaPreset)
-                    : prev.tawaPreset;
+                    ? normalizeTawaPreset(s.tawaPreset)
+                    : fresh.tawaPreset;
                   const loadedSlotStyleSync = applyAutoGenreProseStyleToPreset(
                     baseLoadedSlotPreset,
                     {
@@ -12450,7 +12642,23 @@ export default function App() {
                       companion: slotComp || null,
                       turns: loadedTurns,
                     },
+                    { disableOffGenreCustomModules: true },
                   );
+                  const nextSlotsAfterLoad =
+                    sanitizedSlotTurns.changed ||
+                    filteredSlotLorebook.length !== (s.world?.lorebook?.length || 0)
+                      ? prev.slots.map((slotItem, slotIdx) =>
+                          slotIdx === idx
+                            ? {
+                                ...slotItem,
+                                world: nextWorld,
+                                turns: loadedTurns,
+                                tawaPreset: loadedSlotStyleSync.preset,
+                                savedAt: new Date().toISOString(),
+                              }
+                            : slotItem,
+                        )
+                      : prev.slots;
                   const nextState: ArkState = {
                     ...prev,
                     turns: loadedTurns,

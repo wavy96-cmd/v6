@@ -5996,8 +5996,14 @@ export const ChatView = memo(function ChatView({
                           'Hồ Sơ Đỉnh Lưu · VOGUE / BILLBOARD'
                         : mvuEligibility.flavor === 'dong_kinh'
                           ? resolvedMvu.snapshot?.dongKinh
-                            ? `${resolvedMvu.snapshot.dongKinh.time.era} · ${resolvedMvu.snapshot.dongKinh.time.date} · ${resolvedMvu.snapshot.dongKinh.time.hour}`
-                            : 'Sổ Hành Tung · Biện Kinh 1124'
+                            ? [
+                                resolvedMvu.snapshot.dongKinh.time.era,
+                                resolvedMvu.snapshot.dongKinh.time.date,
+                                resolvedMvu.snapshot.dongKinh.time.hour,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || 'Sổ Hành Tung'
+                            : 'Sổ Hành Tung'
                           : mvuEligibility.flavor === 'different_life'
                             ? resolvedMvu.snapshot?.differentLife
                               ? `${resolvedMvu.snapshot.differentLife.world.lifeStage} · ${resolvedMvu.snapshot.differentLife.world.currentTime}`
@@ -6046,8 +6052,15 @@ export const ChatView = memo(function ChatView({
                             .join(' · ') || 'Sự Nghiệp · Công Ty & Brand · Tài Sản'
                         : mvuEligibility.flavor === 'dong_kinh'
                           ? resolvedMvu.snapshot?.dongKinh
-                            ? `${formatDongKinhCurrencyLabel(resolvedMvu.snapshot.dongKinh.wealth)} · ${resolvedMvu.snapshot.dongKinh.travel.location}`
-                            : '2.400 văn · Cầu Kim Lương, Biện Kinh'
+                            ? [
+                                formatDongKinhCurrencyLabel(
+                                  resolvedMvu.snapshot.dongKinh.wealth,
+                                ),
+                                resolvedMvu.snapshot.dongKinh.travel.location,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || 'Chờ đồng bộ hành tung & tài sản'
+                            : 'Chờ đồng bộ hành tung & tài sản'
                           : mvuEligibility.flavor === 'different_life'
                             ? resolvedMvu.snapshot?.differentLife
                               ? `${formatDifferentLifeMoney(resolvedMvu.snapshot.differentLife.finance.cash)} · ${resolvedMvu.snapshot.differentLife.world.currentLocation}`

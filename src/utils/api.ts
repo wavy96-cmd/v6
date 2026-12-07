@@ -43,6 +43,7 @@ import { formatCharacterPersonalRulesAndAssetsNote } from './characterPreset';
 import {
   buildLorebookSystemPromptBlock,
   buildLorebookWorldSetupBlock,
+  filterWorldLorebookForGenre,
   matchWorldLorebookEntries,
 } from './lorebook';
 import { mergeWithOnePieceBuiltInLorebook } from '../data/onePieceBuiltInLorebook';
@@ -1606,6 +1607,87 @@ function detectAutoStoryBeatBlock(
   ].join('\n');
 }
 
+function parseTargetLengthBounds(rawTargetLength?: string): {
+  raw: string;
+  minWords: number;
+  maxWords: number;
+} {
+  const raw = String(rawTargetLength || '').trim();
+  const nums = (raw.match(/\d{3,5}/g) || [])
+    .map((n) => Number(n))
+    .filter((n) => Number.isFinite(n));
+  return {
+    raw,
+    minWords: nums.length ? Math.min(...nums) : 0,
+    maxWords: nums.length ? Math.max(...nums) : 0,
+  };
+}
+
+function isHighLengthProseConfig(state: ArkState): boolean {
+  if (state.longProseEnabled) return true;
+  return parseTargetLengthBounds(state.context?.targetLength).maxWords >= 2500;
+}
+
+function sanitizePresetModuleForLongProse(content: string): string {
+  const raw = String(content || '');
+  if (!raw.trim()) return raw;
+  let next = raw;
+  // Remove explicit low word-count limits (e.g. 500-1800 từ/chữ) when Trường thiên / high length is enabled
+  next = next.replace(
+    /\b(?:tối\s*đa|khoảng|chỉ\s*khoảng|dưới|tầm|giới\s*hạn|từ)?\s*(?:[3-9]\d{2}|1[.,]?\d{3}|2[.,]?000)\s*(?:[-–~đến tới]+\s*(?:[5-9]\d{2}|1[.,]?\d{3}|2[.,]?000))?\s*(?:từ|chữ|words?)\b/gi,
+    'tối thiểu 2.500–3.500 chữ chính văn',
+  );
+  // Neutralize general prose brevity / early-closing phrases while keeping XML tag structures intact
+  next = next
+    .replace(
+      /(?:viết\s*(?:thật\s*)?|bàn\s*giao\s*|trình\s*bày\s*|giữ\s*|càng\s*)?(?:ngắn\s*gọn(?:\s*,\s*súc\s*tích)?|súc\s*tích(?:\s*,\s*cô\s*đọng)?|cô\s*đọng(?:\s*,\s*ngắn\s*gọn)?)(?:\s*nhất\s*có\s*thể)?/gi,
+      'mạch lạc, có chiều sâu',
+    )
+    .replace(
+      /(?:tuyệt\s*đối\s*)?(?:không|đừng|cấm|tránh)\s*(?:kéo\s*dài|viết\s*dài(?:\s*dòng)?|dài\s*dòng|viết\s*thành\s*đoạn\s*văn\s*dài)/gi,
+      'triển khai sâu sắc, thực chất',
+    )
+    .replace(
+      /(?:biểu\s*cảm[^.\n]*?)?có\s*thể\s*lược\s*bỏ/gi,
+      'gắn liền chuyển động cơ thể và vi biểu cảm tại chỗ',
+    );
+  return next;
+}
+
+function buildLongProseThreeLayersLines(
+  isMartialOrCultivation: boolean,
+): string[] {
+  return [
+    '- BẮT BUỘC TRIỂN KHAI ĐỦ 3 LỚP TRONG CHÍNH VĂN (CHIA NHIỀU NHỊP LIỀN MẠCH, CẤM LƯỚT NHANH):',
+    isMartialOrCultivation
+      ? '  (a) Tả sâu không gian, ánh sáng, chuyển động cơ thể và vi biểu cảm: khắc họa chi tiết địa hình, khí hậu, nguồn sáng/bóng đổ, âm thanh nền, trang phục, binh khí, đường kình/linh lực, nhịp bước, hơi thở, ánh mắt và những chuyển biến vi mô trên gương mặt.'
+      : '  (a) Tả sâu không gian, ánh sáng, chuyển động cơ thể và vi biểu cảm: khắc họa rõ kiến trúc/vật dụng, ánh sáng/bóng đổ, nhiệt độ, mùi vị, âm thanh nền, trang phục, thao tác bàn tay, dáng đứng/ngồi, hơi thở, ánh mắt và vi biểu cảm thay đổi theo từng kích thích.',
+    '  (b) Hội thoại nhiều nhịp qua lại kèm phản ứng tâm lý xen kẽ: triển khai đối đáp trực tiếp có trọng lượng, có ngắt nghỉ, thăm dò, đáp trả nhiều lượt kết hợp suy nghĩ nội tâm xen giữa từng câu thoại — TUYỆT ĐỐI KHÔNG tóm tắt cuộc nói chuyện (cấm gộp kiểu "hai người trao đổi một hồi rồi đồng ý").',
+    '  (c) Diễn biến tiếp nối mở ra tình huống mới: giữ cảnh vận động liên tục theo nhân quả, từng bước đẩy sự việc sang tình tiết/nút thắt mới đang mở ra — TUYỆT ĐỐI KHÔNG kết thúc cảnh vội vàng, không tua nhanh thời gian hay khép lượt sớm.',
+  ];
+}
+
+function buildTailLongProseLockBlock(options: {
+  isLongProseMode: boolean;
+  isMartialOrCultivation: boolean;
+  minWords: number;
+  maxWords: number;
+}): string {
+  const { isLongProseMode, isMartialOrCultivation, minWords, maxWords } =
+    options;
+  const floorLabel = `${minWords.toLocaleString('vi-VN')}–${Math.max(minWords + 1000, Math.min(3500, maxWords)).toLocaleString('vi-VN')}`;
+  const targetLabel = isLongProseMode
+    ? `${minWords.toLocaleString('vi-VN')}–${Math.max(3500, maxWords).toLocaleString('vi-VN')}`
+    : floorLabel;
+  return [
+    '[CHỈ THỊ KHÓA ĐỘ DÀI TRƯỜNG THIÊN CUỐI MẢNG MESSAGES — BẮT BUỘC TRƯỚC KHI TRẢ LỜI]',
+    `1. KHÓA SÀN ĐỘ DÀI CHÍNH VĂN (TỐI THIỂU ${targetLabel} CHỮ TIẾNG VIỆT): Phần CHÍNH VĂN TỰ SỰ HIỂN THỊ ở lượt này BẮT BUỘC phải đạt tối thiểu ${floorLabel} chữ tiếng Việt (mục tiêu chuẩn ${targetLabel} chữ; TUYỆT ĐỐI KHÔNG tính các thẻ <lk_cot>, <lk_mind>, <wave_mind>, <lk_parallel>, <wave_parallel>, <UpdateVariable>, <mvu_state>, <lk_choices>, <visual_memory>, <story_image_prompts> vào số chữ). Mọi quy tắc đòi viết tóm lược, cắt giảm dung lượng hay giới hạn mức chữ thấp ở các phần trước đều BỊ GHI ĐÈ HOÀN TOÀN.`,
+    `2. CẤM BẮT CHƯỚC ĐỘ DÀI NGẮN CỦA CÁC LƯỢT TRƯỚC TRONG LỊCH SỬ: Cho dù các lượt assistant trước đó trong Chat History (hoặc các đoạn rút gọn [...]) dài hay ngắn dưới ngưỡng này, TUYỆT ĐỐI CẤM bắt chước hay thu ngắn theo độ dài cũ — lượt này phải viết mới trọn vẹn đạt đủ tối thiểu ${floorLabel} chữ chính văn.`,
+    ...buildLongProseThreeLayersLines(isMartialOrCultivation),
+    `3. CẤM KHÉP CẢNH SỚM: Chỉ được phép kết lượt và mở thẻ <lk_choices> / <UpdateVariable> / <mvu_state> SAU KHI phần chính văn tự sự đã vượt mốc tối thiểu ${floorLabel} chữ.`,
+  ].join('\n');
+}
+
 export function buildMessagesPayload(
   state: ArkState,
   turnIndex: number,
@@ -1613,6 +1695,14 @@ export function buildMessagesPayload(
   const msgs: ChatMessage[] = [];
   const activeComp = getStoryBoundCompanionFromState(state);
   const mainSwitchCtx = resolveActiveMainSwitchContext(state, turnIndex);
+  const isLongProseMode = Boolean(state.longProseEnabled);
+  const parsedTargetLen = parseTargetLengthBounds(state.context?.targetLength);
+  const maxRequestedWords = parsedTargetLen.maxWords;
+  const isHighLengthMode = isLongProseMode || maxRequestedWords >= 2500;
+  const resolvedMinWords = 2500;
+  const resolvedMaxWords = isLongProseMode
+    ? Math.max(3500, Math.min(4000, maxRequestedWords >= 3500 ? maxRequestedWords : 3500))
+    : Math.max(3000, Math.min(4000, maxRequestedWords >= 3000 ? maxRequestedWords : 3500));
   const formerMainKeySet = new Set(
     mainSwitchCtx.formerMainNames
       .map((n) => normalizeCharacterKey(n))
@@ -1998,83 +2088,58 @@ export function buildMessagesPayload(
   }
 
   // Smart Keyword-Activated World Lorebook (scans last 3 story pages + current player input)
-  const rawWorldLorebookEntries = state.world?.lorebook;
+  const rawWorldLorebookEntries = filterWorldLorebookForGenre(
+    Array.isArray(state.world?.lorebook) ? state.world?.lorebook : [],
+    state.world?.genre,
+  );
   const worldLorebookEntries =
     state.world?.genre === 'one_piece'
-      ? mergeWithOnePieceBuiltInLorebook(
-          Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-        )
+      ? mergeWithOnePieceBuiltInLorebook(rawWorldLorebookEntries)
       : state.world?.genre === 'xianxia'
-        ? mergeWithTuTienBuiltInLorebook(
-            Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-          )
+        ? mergeWithTuTienBuiltInLorebook(rawWorldLorebookEntries)
         : state.world?.genre === 'pokemon'
-          ? mergeWithPokemonBuiltInLorebook(
-              Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-            )
+          ? mergeWithPokemonBuiltInLorebook(rawWorldLorebookEntries)
           : state.world?.genre === 'hong_kong'
-            ? mergeWithHkTriadBuiltInLorebook(
-                Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-              )
+            ? mergeWithHkTriadBuiltInLorebook(rawWorldLorebookEntries)
             : state.world?.genre === 'esports'
-              ? mergeWithEsportsBuiltInLorebook(
-                  Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-                )
+              ? mergeWithEsportsBuiltInLorebook(rawWorldLorebookEntries)
               : state.world?.genre === 'court_intrigue'
-                ? mergeWithCourtIntrigueBuiltInLorebook(
-                    Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-                  )
+                ? mergeWithCourtIntrigueBuiltInLorebook(rawWorldLorebookEntries)
                 : state.world?.genre === 'dong_kinh'
-                  ? mergeWithDongKinhBuiltInLorebook(
-                      Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-                    )
+                  ? mergeWithDongKinhBuiltInLorebook(rawWorldLorebookEntries)
                   : state.world?.genre === 'hunter_jujutsu'
-                  ? mergeWithHunterJujutsuBuiltInLorebook(
-                      Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-                    )
-                  : state.world?.genre === 'showbiz'
-                    ? mergeWithShowbizBuiltInLorebook(
-                        Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-                      )
-                    : state.world?.genre === 'apocalypse'
-                      ? mergeWithApocalypseBuiltInLorebook(
-                          Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-                        )
-                      : state.world?.genre === 'xuanhuan'
-                        ? mergeWithDouluoBuiltInLorebook(
-                            Array.isArray(rawWorldLorebookEntries) ? rawWorldLorebookEntries : [],
-                          )
-                        : state.world?.genre === 'different_life'
-                          ? (() => {
-                              const prevSnapForDl =
-                                turnIndex > 0
-                                  ? resolveMvuSnapshotForPage({
-                                      turns: state.turns || [],
-                                      pageIndex: turnIndex - 1,
-                                    }).snapshot
-                                  : null;
-                              const liveStage =
-                                prevSnapForDl?.differentLife?.world?.lifeStage ||
-                                state.world?.differentLifeProfile?.lifeStage;
-                              return mergeWithDifferentLifeBuiltInLorebook(
-                                Array.isArray(rawWorldLorebookEntries)
-                                  ? rawWorldLorebookEntries
-                                  : [],
-                                {
-                                  profile: state.world?.differentLifeProfile,
-                                  activeStageOverride: liveStage,
-                                },
-                              );
-                            })()
-                          : state.world?.genre === 'scifi'
-                            ? mergeWithCyberpunkBuiltInLorebook(
-                                Array.isArray(rawWorldLorebookEntries)
-                                  ? rawWorldLorebookEntries
-                                  : [],
-                              )
-                            : Array.isArray(rawWorldLorebookEntries) && rawWorldLorebookEntries.length > 0
-                              ? rawWorldLorebookEntries
-                              : undefined;
+                    ? mergeWithHunterJujutsuBuiltInLorebook(rawWorldLorebookEntries)
+                    : state.world?.genre === 'showbiz'
+                      ? mergeWithShowbizBuiltInLorebook(rawWorldLorebookEntries)
+                      : state.world?.genre === 'apocalypse'
+                        ? mergeWithApocalypseBuiltInLorebook(rawWorldLorebookEntries)
+                        : state.world?.genre === 'xuanhuan'
+                          ? mergeWithDouluoBuiltInLorebook(rawWorldLorebookEntries)
+                          : state.world?.genre === 'different_life'
+                            ? (() => {
+                                const prevSnapForDl =
+                                  turnIndex > 0
+                                    ? resolveMvuSnapshotForPage({
+                                        turns: state.turns || [],
+                                        pageIndex: turnIndex - 1,
+                                      }).snapshot
+                                    : null;
+                                const liveStage =
+                                  prevSnapForDl?.differentLife?.world?.lifeStage ||
+                                  state.world?.differentLifeProfile?.lifeStage;
+                                return mergeWithDifferentLifeBuiltInLorebook(
+                                  rawWorldLorebookEntries,
+                                  {
+                                    profile: state.world?.differentLifeProfile,
+                                    activeStageOverride: liveStage,
+                                  },
+                                );
+                              })()
+                            : state.world?.genre === 'scifi'
+                              ? mergeWithCyberpunkBuiltInLorebook(rawWorldLorebookEntries)
+                              : rawWorldLorebookEntries.length > 0
+                                ? rawWorldLorebookEntries
+                                : undefined;
   if (state.world?.genre === 'pokemon' && state.world.pokemonStarter) {
     const ps = state.world.pokemonStarter;
     const starterLevel = clampPokemonLevel(ps.starterLevel, 5);
@@ -2717,14 +2782,14 @@ export function buildMessagesPayload(
           (past.user?.length || 0) + (past.assistant?.length || 0);
       }
 
-      const OLDER_HISTORY_CHAR_BUDGET = 28_000;
+      const OLDER_HISTORY_CHAR_BUDGET = isHighLengthMode ? 42_000 : 28_000;
       const shouldBudgetOlderTurns =
         olderTurnCount > 0 && olderTurnsTotalChars > OLDER_HISTORY_CHAR_BUDGET;
       const perOlderAssistantCap = shouldBudgetOlderTurns
         ? Math.max(
-            1200,
+            isHighLengthMode ? 2000 : 1200,
             Math.min(
-              2800,
+              isHighLengthMode ? 4200 : 2800,
               Math.floor(OLDER_HISTORY_CHAR_BUDGET / olderTurnCount),
             ),
           )
@@ -2757,8 +2822,21 @@ export function buildMessagesPayload(
           msgs.push({ role: 'assistant', content: assistantContent });
         }
       }
+      if (isHighLengthMode && turnIndex > start) {
+        msgs.push({
+          role: 'system',
+          content:
+            '[KHÓA CHỐNG BẮT CHƯỚC ĐỘ DÀI LỊCH SỬ]: Các lượt trợ lý trong lịch sử phía trên (kể cả những lượt viết ít chữ hoặc đã được rút gọn [...]) CHỈ để giữ mạch cốt truyện và tính cách — TUYỆT ĐỐI CẤM bắt chước độ dài ngắn của các lượt cũ. Lượt mới này BẮT BUỘC phải đạt tối thiểu 2.500–3.500 chữ phần chính văn tự sự hiển thị.',
+        });
+      }
     } else if (m.content && m.content.trim()) {
-      msgs.push({ role: 'system', content: m.content.trim() });
+      const rawModuleContent = m.content.trim();
+      msgs.push({
+        role: 'system',
+        content: isHighLengthMode
+          ? sanitizePresetModuleForLongProse(rawModuleContent)
+          : rawModuleContent,
+      });
     }
   }
 
@@ -2823,7 +2901,13 @@ export function buildMessagesPayload(
         (m.id === fallbackMod.id || fallbackMod.tagRe.test(m.content || '')),
     );
     if (!existsInPreset) {
-      msgs.push({ role: 'system', content: fallbackMod.content.trim() });
+      const rawFallback = fallbackMod.content.trim();
+      msgs.push({
+        role: 'system',
+        content: isHighLengthMode
+          ? sanitizePresetModuleForLongProse(rawFallback)
+          : rawFallback,
+      });
     }
   }
 
@@ -2861,27 +2945,23 @@ export function buildMessagesPayload(
     msgs.push({ role: 'system', content: storyBeatBlock });
   }
 
-  const isLongProseMode = Boolean(state.longProseEnabled);
   const mvuForPacing = getMvuEligibility(state);
   const isMartialOrCultivation =
     mvuForPacing.eligible &&
     (mvuForPacing.flavor === 'wuxia' || mvuForPacing.flavor === 'xianxia');
 
-  const rawTargetLength = (state.context?.targetLength || '').trim();
-  const parsedLenNums = (rawTargetLength.match(/\d{3,5}/g) || [])
-    .map((n) => Number(n))
-    .filter((n) => Number.isFinite(n));
-  const maxRequestedWords = parsedLenNums.length ? Math.max(...parsedLenNums) : 0;
+  const rawTargetLength = parsedTargetLen.raw;
 
-  const pacingLines = isLongProseMode
+  const pacingLines = isHighLengthMode
     ? [
-        '[CHẾ ĐỘ TRƯỜNG THIÊN — KHÓA CỨNG ĐỘ DÀI 3.000 – 4.000 CHỮ CHÍNH VĂN (CẤM CHUYỂN CẢNH & CẤM CHỐT LƯỢT SỚM)]',
-        '1. CHẠM MỐC 3.000 – 4.000 CHỮ CHÍNH VĂN MỚI ĐƯỢC KHÉP LƯỢT: Phần CHÍNH VĂN mỗi lượt BẮT BUỘC phải đạt trọn vẹn 3.000 – 4.000 chữ (KHÔNG tính <wave_mind>, <lk_choices>, <mvu_state> hay <UpdateVariable>). TUYỆT ĐỐI CẤM viết non tay 1.200–1.800 chữ rồi vội khép cảnh hoặc mở thẻ kết lượt sớm.',
-        '2. CẤM CHUYỂN CẢNH SỚM, CẤM TÓM TẮT LƯỚT QUA & CẤM GOM ĐỐI THOẠI: Giữ ống kính bám chặt vào bối cảnh và khoảnh khắc hiện tại. TUYỆT ĐỐI CẤM tua nhanh thời gian ("một lát sau", "chẳng bao lâu", "buổi gặp nhanh chóng kết thúc"), cấm gom đối thoại ngắn gọn cho xong chuyện, và cấm đẩy nhanh sang địa điểm hoặc mốc thời gian mới trước khi đã khai thác sâu cạn từng phân đoạn, cảm xúc, tiểu tiết và tương tác qua lại giữa các nhân vật.',
+        `[CHẾ ĐỘ TRƯỜNG THIÊN — KHÓA CỨNG TỐI THIỂU ${resolvedMinWords.toLocaleString('vi-VN')}–${resolvedMaxWords.toLocaleString('vi-VN')} CHỮ CHÍNH VĂN (CẤM KHÉP CẢNH SỚM & CẤM BẮT CHƯỚC LƯỢT CŨ)]`,
+        `1. CHẠM MỐC TỐI THIỂU ${resolvedMinWords.toLocaleString('vi-VN')}–${resolvedMaxWords.toLocaleString('vi-VN')} CHỮ CHÍNH VĂN HIỂN THỊ MỚI ĐƯỢC KHÉP LƯỢT: Phần CHÍNH VĂN TỰ SỰ HIỂN THỊ mỗi lượt BẮT BUỘC phải đạt trọn vẹn tối thiểu 2.500–3.500 chữ tiếng Việt (mục tiêu chuẩn 3.000–3.500+ chữ; KHÔNG tính <lk_cot>, <lk_mind>, <wave_mind>, <lk_parallel>, <wave_parallel>, <UpdateVariable>, <mvu_state>, <lk_choices>, <visual_memory> hay <story_image_prompts>). Vô hiệu hóa hoàn toàn mọi giới hạn dung lượng thấp ở các mô-đun trước.`,
+        '2. CẤM BẮT CHƯỚC ĐỘ DÀI NGẮN CỦA CÁC LƯỢT HỘI THOẠI TRƯỚC TRONG LỊCH SỬ: Bất kể các lượt trước dài hay ngắn, TUYỆT ĐỐI KHÔNG lấy độ dài lịch sử làm mẫu. Bám chặt khung cảnh hiện tại, CẤM tua nhanh thời gian ("một lát sau", "chẳng bao lâu", "buổi gặp nhanh chóng kết thúc") và CẤM chuyển sang địa điểm mới khi các nhịp cảm xúc và đối thoại chưa triển khai sâu.',
+        '3. CHIA NHỊP TRIỂN KHAI ĐỦ 3 LỚP BẮT BUỘC (3–5 PHÂN ĐOẠN LIỀN MẠCH, MỖI PHÂN ĐOẠN ~700–1.000 CHỮ):',
+        ...buildLongProseThreeLayersLines(isMartialOrCultivation).slice(1),
         isMartialOrCultivation
-          ? '3. KHAI THÁC SÂU TỪNG PHÂN ĐOẠN (CHIA 3–5 NHỊP LIỀN MẠCH, MỖI NHỊP ~700–950 CHỮ): Với mỗi cảnh hoặc nhóm nhân vật xuất hiện, BẮT BUỘC triển khai đủ 5 lớp: (a) môi trường, ánh sáng, khí hậu, âm thanh và không gian; (b) trang phục, binh khí, thần thái và cử chỉ vi mô; (c) đối thoại tự nhiên có trọng lượng, có trao – đáp nhiều nhịp chứ không tóm lược; (d) phản ứng tâm lý và nội tâm từng nhân vật; (e) chi tiết chiêu thức giao đấu (Thực – Hư – Giá – Nộ, đường kình, khí tức nội công/linh lực) cùng chất liệu Lorebook đang kích hoạt.'
-          : '3. KHAI THÁC SÂU TỪNG PHÂN ĐOẠN (CHIA 3–5 NHỊP LIỀN MẠCH, MỖI NHỊP ~700–950 CHỮ): Với mỗi cảnh hoặc nhóm nhân vật xuất hiện, BẮT BUỘC triển khai đủ 5 lớp: (a) môi trường, ánh sáng, nhiệt độ, mùi vị, vật dụng và âm thanh nền; (b) trang phục, ngoại hình, thần thái và cử chỉ vi mô (ánh mắt, hơi thở, bàn tay, khoảng lặng); (c) lời thoại tự nhiên có trọng lượng và có đối đáp qua lại nhiều lượt thay vì cắt ngắn cho xong; (d) phản ứng tâm lý và diễn biến nội tâm rõ ràng của từng người; (e) tiến triển sự kiện từng bước chân thực gắn với Lorebook đang kích hoạt.',
-        '4. CHẤT LƯỢNG VĂN PHONG: Viết giàu nhịp văn học, chân thực, có sức nặng (không kéo dài bằng cách lặp lại cùng một ý sáo rỗng); chỉ khi chính văn đã trọn vẹn 3.000 – 4.000 chữ và khép đúng nhịp cảm xúc của cảnh mới xuất <lk_choices> và khối cập nhật biến gọn gàng ở cuối lượt.',
+          ? '4. CHIỀU SÂU VÕ HỌC / TU TIÊN & VĂN PHONG: Khi giao đấu hoặc vận công, khắc họa đủ Thực – Hư – Giá – Nộ, đường kình, khí tức nội công/linh lực và chất liệu Lorebook đang kích hoạt; viết giàu sức nặng văn học thực chất (tránh lặp lại sáo rỗng cùng một ý) rồi mới mở <lk_choices> và khối biến ở cuối lượt.'
+          : '4. CHẤT LƯỢNG VĂN PHONG & KẾT LƯỢT: Viết giàu nhịp văn học, chân thực, có sức nặng và bám chất liệu Lorebook đang kích hoạt (tránh lặp lại sáo rỗng cùng một ý); chỉ khi chính văn tự sự đã vượt mốc tối thiểu 2.500–3.500 chữ và mở đúng tình huống tiếp nối mới xuất <lk_choices> và khối cập nhật biến ở cuối lượt.',
         state.context?.entitiesNote
           ? `Ghi chú thực thể & bối cảnh: ${state.context.entitiesNote}`
           : '',
@@ -2889,14 +2969,14 @@ export function buildMessagesPayload(
         .filter(Boolean)
         .join('\n')
     : [
-        '[CHẾ ĐỘ ĐỘ DÀI CHÍNH VĂN: CHUẨN CHI TIẾT (3.000 – 4.000 CHỮ)]',
-        `Mục tiêu độ dài phần CHÍNH VĂN: ${
+        '[CHẾ ĐỘ ĐỘ DÀI CHÍNH VĂN: CHUẨN CHI TIẾT (2.500 – 3.500 CHỮ)]',
+        `Mục tiêu độ dài phần CHÍNH VĂN HIỂN THỊ: ${
           rawTargetLength && maxRequestedWords >= 2500
             ? rawTargetLength
-            : '3.000 – 4.000 chữ'
-        } (KHÔNG tính các thẻ hệ thống như <UpdateVariable>, <mvu_state> hay <lk_choices>).`,
-        'Tả kỹ bối cảnh, hành động, đối thoại tự nhiên có chiều sâu, chi tiết môi trường/trang phục/âm thanh, phản ứng tâm lý từng nhân vật và tiến triển sự kiện đầy đặn; TUYỆT ĐỐI KHÔNG viết sơ sài, không lướt nhanh, không gom đối thoại ngắn cho xong và không chuyển cảnh sớm.',
-        'Giữ văn phong mượt, liền mạch và hoàn tất trọn vẹn chính văn cùng đầy đủ thẻ đóng ngắn gọn ở cuối lượt.',
+            : '2.500 – 3.500 chữ'
+        } (KHÔNG tính <lk_cot>, <lk_mind>, <wave_mind>, <lk_parallel>, <wave_parallel>, <UpdateVariable>, <mvu_state> hay <lk_choices>).`,
+        'Triển khai đủ 3 lớp: tả sâu không gian/ánh sáng/cử chỉ cơ thể/vi biểu cảm; hội thoại nhiều nhịp qua lại kèm tâm lý xen kẽ (không tóm tắt); diễn biến tiếp nối mở tình huống mới, không kết thúc cảnh vội vàng.',
+        'Giữ văn phong mượt, liền mạch và hoàn tất trọn vẹn chính văn rồi mới xuất đầy đủ thẻ đóng ở cuối lượt.',
         state.context?.entitiesNote
           ? `Ghi chú thực thể & bối cảnh: ${state.context.entitiesNote}`
           : '',
@@ -3294,17 +3374,17 @@ export function buildMessagesPayload(
     msgs.push({ role: 'system', content: directMcOverrideBlock });
   }
 
-  // Mandatory anti-English-CoT, rich prose length (3,000–4,000 words) & immediate prose directive
+  // Mandatory anti-English-CoT, rich prose length (2,500–3,500+ words) & immediate prose directive
   msgs.push({
     role: 'system',
     content: [
       '[CHỈ THỊ BẮT BUỘC VỀ NHỊP XUẤT CHỮ, ĐỘ DÀI & NGÔN NGỮ]',
-      '1. Bắt đầu viết CHÍNH VĂN NGAY LẬP TỨC (hoặc mở ngay thẻ <wave_mind> cực ngắn bằng tiếng Việt nếu preset đang dùng yêu cầu).',
+      '1. Bắt đầu viết CHÍNH VĂN NGAY LẬP TỨC (hoặc mở ngay thẻ <wave_mind> / <lk_mind> bằng tiếng Việt nếu preset đang dùng yêu cầu).',
       '2. TUYỆT ĐỐI KHÔNG tự độc thoại, lập dàn ý, suy nghĩ hay phân tích bối cảnh bằng tiếng Anh (cấm hoàn toàn mọi đoạn meta tiếng Anh như "Thinking Process", "Examining the World", "Let\'s plan...", "Stage 1...", "Drafting..."). (Lưu ý: Nếu [QUY TẮC RIÊNG] của người chơi yêu cầu hội thoại, lời bài hát/lyric hoặc tương tác bằng tiếng Anh TRONG chính văn thì BẮT BUỘC tuân thủ quy tắc đó).',
-      '3. Nếu có sử dụng thẻ <wave_mind>...</wave_mind>, hãy viết thật NGẮN GỌN bằng tiếng Việt (tối đa 2–4 câu súc tích đúng tiếng lòng nhân vật), đóng ngay thẻ </wave_mind> rồi đi thẳng vào chính văn liền mạch.',
-      isLongProseMode
-        ? '4. KHÓA SÀN TRƯỜNG THIÊN (BẮT BUỘC 3.000 – 4.000 CHỮ CHÍNH VĂN MỚI ĐƯỢC CHỐT LƯỢT): Đang bật chế độ Trường thiên — PHẢI viết đủ 3.000 – 4.000 chữ chính văn (không tính thẻ biến cuối lượt). Cấm chốt lượt sớm dưới 3.000 chữ, cấm chuyển cảnh/nhảy thời gian vội, cấm gom đối thoại ngắn cho xong chuyện; phải khai thác sâu từng phân đoạn, lời thoại qua lại, chi tiết môi trường/trang phục/âm thanh và phản ứng tâm lý rõ ràng. Riêng khối biến cuối lượt (<UpdateVariable> / <mvu_state>) vẫn xuất thật ngắn gọn, chỉ gồm các trường thay đổi.'
-        : '4. ĐỘ DÀI CHÍNH VĂN CHUẨN CHI TIẾT (3.000 – 4.000 CHỮ): Viết chính văn đạt khoảng 3.000 – 4.000 chữ mỗi lượt — tả kỹ bối cảnh, hành động, đối thoại có trọng lượng, chi tiết môi trường/trang phục/âm thanh, phản ứng tâm lý nhân vật và tiến triển sự kiện; tuyệt đối không lướt nhanh, không chuyển cảnh sớm hay tóm tắt qua loa; phần thẻ biến cuối lượt (<UpdateVariable> / <mvu_state>) vẫn phải thật ngắn gọn, chỉ ghi đúng các trường thay đổi.',
+      '3. Nếu có sử dụng thẻ <wave_mind>...</wave_mind> hoặc <lk_mind>...</lk_mind>, chỉ gói gọn đúng 2–4 câu tiếng lòng nhân vật bằng tiếng Việt bên trong thẻ, đóng thẻ ngay rồi lập tức dồn toàn bộ dung lượng cho chính văn tự sự liền mạch.',
+      isHighLengthMode
+        ? `4. KHÓA SÀN TRƯỜNG THIÊN (TỐI THIỂU 2.500–3.500 CHỮ CHÍNH VĂN HIỂN THỊ): BẮT BUỘC phần chính văn tự sự đạt tối thiểu 2.500–3.500 chữ (mục tiêu chuẩn ${resolvedMinWords.toLocaleString('vi-VN')}–${resolvedMaxWords.toLocaleString('vi-VN')} chữ; KHÔNG tính <lk_cot>, <lk_mind>, <wave_mind>, <lk_parallel>, <wave_parallel>, <UpdateVariable>, <mvu_state> hay <lk_choices>). Cấm bắt chước độ dài các lượt trước, cấm khép cảnh sớm, phải triển khai đủ 3 lớp (tả sâu không gian/ánh sáng/chuyển động/vi biểu cảm; hội thoại nhiều nhịp kèm tâm lý xen kẽ không tóm tắt; diễn biến tiếp nối mở tình huống mới). Riêng khối biến cuối lượt (<UpdateVariable> / <mvu_state>) chỉ xuất đúng các trường thay đổi sau khi chính văn đã đủ dung lượng.`
+        : '4. ĐỘ DÀI CHÍNH VĂN CHUẨN CHI TIẾT (2.500 – 3.500 CHỮ): Viết chính văn tự sự đạt 2.500 – 3.500 chữ mỗi lượt (không tính thẻ hệ thống) — triển khai đủ 3 lớp tả sâu không gian/ánh sáng/chuyển động/vi biểu cảm, hội thoại nhiều nhịp kèm tâm lý xen kẽ (không tóm tắt) và diễn biến mở tình huống mới; khối biến cuối lượt (<UpdateVariable> / <mvu_state>) chỉ ghi đúng các trường thay đổi.',
     ].join('\n'),
   });
 
@@ -3381,7 +3461,7 @@ export function buildMessagesPayload(
       `[Chuyển hướng] ${exampleMcName} ... (xoay nhịp sang hướng mới hoặc lắng lại bộc lộ nội tâm/cử chỉ riêng)`,
       '</lk_choices>',
       usesUpdateVariableTail
-        ? '3. KHÔNG bỏ qua thẻ <lk_choices>, KHÔNG gom 2 lựa chọn trên 1 dòng; ngay sau </lk_choices>, xuất ngay khối <UpdateVariable>...</UpdateVariable> gọn nhất có thể rồi dừng.'
+        ? '3. KHÔNG bỏ qua thẻ <lk_choices>, KHÔNG gom 2 lựa chọn trên 1 dòng; ngay sau </lk_choices>, chỉ xuất khối <UpdateVariable>...</UpdateVariable> gồm đúng các biến thay đổi rồi dừng.'
         : '3. KHÔNG bỏ qua thẻ <lk_choices>, KHÔNG gom 2 lựa chọn trên 1 dòng và KHÔNG viết thêm bất kỳ văn bản nào sau thẻ đóng </lk_choices>.',
     ].join('\n'),
   });
@@ -3390,9 +3470,9 @@ export function buildMessagesPayload(
     msgs.push({
       role: 'system',
       content: [
-        '[TỐI ƯU TỐC ĐỘ KHỐI <UpdateVariable> CUỐI LƯỢT — CẤM DÀI DÒNG]',
-        'Khi xuất khối <UpdateVariable> ở vị trí CUỐI CÙNG của lượt (ngay sau </lk_choices>):',
-        '1. VIẾT GỌN TUYỆT ĐỐI — JSON HỢP LỆ ĐI THẲNG VÀO BIẾN THAY ĐỔI: Chỉ xuất JSON / <JSONPatch> hợp lệ, ngắn gọn cho ĐÚNG các trường thực sự thay đổi trong lượt này; KHÔNG lặp lại các trường không đổi, KHÔNG viết <Analysis> hay giải thích dài dòng rườm rà, tránh dồn tổng đầu ra quá lớn.',
+        '[ĐỊNH DẠNG KHỐI <UpdateVariable> CUỐI LƯỢT — CHỈ XUẤT BIẾN THAY ĐỔI]',
+        'Khi xuất khối <UpdateVariable> ở vị trí CUỐI CÙNG của lượt (ngay sau </lk_choices> và sau khi đã hoàn tất trọn vẹn chính văn):',
+        '1. CHỈ XUẤT JSON / <JSONPatch> HỢP LỆ CHO ĐÚNG CÁC TRƯỜNG THAY ĐỔI: Không lặp lại các trường giữ nguyên, không viết <Analysis> thừa bên trong thẻ biến; riêng phần chính văn tự sự phía trước vẫn phải viết đủ dung lượng mục tiêu không được rút bớt.',
         '2. ĐÓNG THẺ VÀ DỪNG NGAY: Ngay khi đóng thẻ </UpdateVariable>, kết thúc hồi đáp lập tức — tuyệt đối không viết thêm bất kỳ ký tự, bình luận hay thẻ nào phía sau </UpdateVariable>.',
       ].join('\n'),
     });
@@ -3424,15 +3504,15 @@ export function buildMessagesPayload(
     }
   }
 
-  // Bottom Trường thiên hard-lock right before 4-Bar Lyric Lock so the model never closes a turn early at ~1,300 words
-  if (isLongProseMode) {
+  // Bottom Trường thiên hard-lock right before Stranger-NPC & 4-Bar Lyric Lock
+  if (isHighLengthMode) {
     msgs.push({
       role: 'system',
       content: [
-        '[KHÓA CỨNG CUỐI SYSTEM PROMPT — CHẾ ĐỘ TRƯỜNG THIÊN 3.000 – 4.000 CHỮ]',
-        '- CHƯA CHẠM ĐỦ 3.000 CHỮ CHÍNH VĂN THÌ TUYỆT ĐỐI CHƯA ĐƯỢC KHÉP CẢNH VÀ CHƯA ĐƯỢC MỞ <lk_choices> / <UpdateVariable> / <mvu_state>. Mục tiêu bắt buộc: 3.000 – 4.000 chữ chính văn thực chất.',
-        '- CẤM CHUYỂN CẢNH SỚM & CẤM RÚT GỌN: Bám chặt từng khoảnh khắc trong phân đoạn hiện tại; không tua nhanh thời gian, không gom hội thoại vài câu cho xong chuyện, không nhảy sang địa điểm mới khi nhân vật chưa đối đáp và bộc lộ đủ tâm lý.',
-        '- ĐỦ LỚP LANG CHI TIẾT: Mỗi cảnh và mỗi nhóm nhân vật phải có đầy đủ chi tiết môi trường, trang phục, âm thanh, cử chỉ vi mô, lời thoại có trọng lượng trao – đáp qua lại nhiều nhịp và diễn biến tâm lý rõ ràng rồi mới khép lượt bằng thẻ <lk_choices> cùng khối biến ngắn gọn.',
+        '[KHÓA CỨNG CUỐI SYSTEM PROMPT — CHẾ ĐỘ TRƯỜNG THIÊN TỐI THIỂU 2.500–3.500 CHỮ]',
+        `- CHƯA CHẠM ĐỦ TỐI THIỂU 2.500–3.500 CHỮ CHÍNH VĂN HIỂN THỊ (không tính <lk_cot>, <lk_mind>, <wave_mind>, <lk_parallel>, <wave_parallel>, <UpdateVariable>, <mvu_state>) THÌ TUYỆT ĐỐI CHƯA ĐƯỢC KHÉP CẢNH VÀ CHƯA ĐƯỢC MỞ <lk_choices> / <UpdateVariable> / <mvu_state>. Mục tiêu chuẩn: ${resolvedMinWords.toLocaleString('vi-VN')}–${resolvedMaxWords.toLocaleString('vi-VN')} chữ chính văn thực chất.`,
+        '- CẤM BẮT CHƯỚC ĐỘ DÀI NGẮN CỦA CÁC LƯỢT TRƯỚC TRONG LỊCH SỬ & CẤM RÚT GỌN: Dù các lượt cũ trước đó dài hay ngắn, TUYỆT ĐỐI KHÔNG bắt chước hay thu ngắn theo; bám chặt từng khoảnh khắc, không tua nhanh thời gian, không tóm tắt đối thoại và không kết thúc cảnh vội vàng.',
+        ...buildLongProseThreeLayersLines(isMartialOrCultivation),
       ].join('\n'),
     });
   }
@@ -3466,7 +3546,7 @@ export function buildMessagesPayload(
     });
   }
 
-  const userText = hasAttachedImages
+  const rawUserText = hasAttachedImages
     ? `${
         baseUserText ||
         (isMultiImage
@@ -3474,6 +3554,20 @@ export function buildMessagesPayload(
           : 'Người chơi vừa gửi kèm một bức ảnh trong cảnh hiện tại.')
       }${visionHint}`
     : (cur.user || '').trim() || 'Tiếp tục diễn biến cảnh hiện tại.';
+  // Attach the length-lock + anti-history-imitation + 3-layer scene block at the ABSOLUTE END
+  // of `messages` (immediately before the assistant turn) so both OpenAI `messages` and Gemini `contents`
+  // enforce it with maximum recency weight.
+  const tailLockBlock = isHighLengthMode
+    ? buildTailLongProseLockBlock({
+        isLongProseMode,
+        isMartialOrCultivation,
+        minWords: resolvedMinWords,
+        maxWords: resolvedMaxWords,
+      })
+    : '';
+  const userText = tailLockBlock
+    ? `${rawUserText}\n\n${tailLockBlock}`
+    : rawUserText;
   if (hasAttachedImages) {
     msgs.push({
       role: 'user',
@@ -3843,13 +3937,13 @@ function buildContinueFragmentMessages(
   const mvuEligibility = getMvuEligibility(state);
   const curTurn = state.turns[turnIndex];
   const prevTurn = turnIndex > 0 ? state.turns[turnIndex - 1] : null;
-  const isLongProseContinue = Boolean(state.longProseEnabled);
+  const isLongProseContinue = isHighLengthProseConfig(state);
   const existingProseWords = stripStoryPlanningAndMeta(existingText)
     .trim()
     .split(/\s+/)
     .filter(Boolean).length;
   const needsLongContinueDepth =
-    isLongProseContinue && existingProseWords < 2900;
+    isLongProseContinue && existingProseWords < 2800;
 
   const tailBudget = 3200;
   const existingTail =
@@ -3867,9 +3961,9 @@ function buildContinueFragmentMessages(
     'Đoạn chính văn của lượt hiện tại vừa bị ngắt giữa chừng ngay tại phần cuối trong tin nhắn trợ lý dưới đây.',
     'QUY TẮC BẮT BUỘC:',
     '1. Viết NỐI TIẾP TRỰC TIẾP ngay từ đúng từ/câu cuối cùng đang viết dở bằng tiếng Việt liền mạch.',
-    '2. TUYỆT ĐỐI KHÔNG lặp lại bất kỳ câu/đoạn nào đã viết, KHÔNG tóm tắt lại, KHÔNG mở lại thẻ <wave_mind> và KHÔNG độc thoại suy nghĩ tiếng Anh.',
+    '2. TUYỆT ĐỐI KHÔNG lặp lại bất kỳ câu/đoạn nào đã viết, KHÔNG tóm tắt lại, KHÔNG mở lại thẻ <wave_mind>/<lk_mind> và KHÔNG độc thoại suy nghĩ tiếng Anh.',
     needsLongContinueDepth
-      ? `3. GIỮ TRỌN NHỊP TRƯỜNG THIÊN (hiện mới có ~${existingProseWords} chữ): Hãy viết nối tiếp thật sâu, đầy đặn chi tiết môi trường, đối thoại có trọng lượng và diễn biến tâm lý (~1.200 – 2.200 chữ cho phần nối tiếp, đưa tổng chính văn đạt trọn 3.000 – 4.000 chữ) rồi mới khép cảnh — TUYỆT ĐỐI không tóm tắt cho xong.`
+      ? `3. GIỮ TRỌN NHỊP TRƯỜNG THIÊN (hiện mới có ~${existingProseWords} chữ): Hãy viết nối tiếp thật sâu đủ 3 lớp (không gian/ánh sáng/chuyển động cơ thể/vi biểu cảm; hội thoại nhiều nhịp kèm tâm lý xen kẽ không tóm tắt; diễn biến tiếp nối mở tình huống mới), đưa tổng chính văn đạt tối thiểu 2.500–3.500 chữ (khuyến khích 3.000–3.500+ chữ, không tính <lk_cot>, <lk_mind>, <lk_parallel>, <UpdateVariable>) rồi mới khép cảnh — TUYỆT ĐỐI không kết thúc cảnh vội vàng.`
       : '3. Giữ độ dài phần nối tiếp đầy đặn và liền mạch (~600 – 1.200 chữ nếu cảnh chưa khép) để hoàn tất trọn vẹn cảnh hiện tại.',
     `4. Sau khi kết thúc phần chính văn nối tiếp, xuất đầy đủ thẻ cuối lượt còn thiếu (${
       mvuEligibility.eligible
@@ -3883,7 +3977,7 @@ function buildContinueFragmentMessages(
     }đúng 4 lựa chọn ngôi thứ ba bên trong <lk_choices>...</lk_choices>) rồi dừng.`,
     ...(mvuEligibility.eligible && mvuEligibility.flavor === 'showbiz'
       ? [
-          '5. Khi xuất `<mvu_state>` Showbiz: cập nhật ĐẦY ĐỦ tất cả nhân vật trong nhóm đã tương tác trực tiếp cùng nhân vật chính vào `relations` (kèm `affinity`, `attitude` và `statusNote` tóm tắt ngắn gọn 1 câu); TUYỆT ĐỐI KHÔNG đưa nhân vật chỉ xuất hiện ở `[Sổ tuyến ẩn]`/`<wave_parallel>` hay chỉ nhắc tên gián tiếp vào `relations`.',
+          '5. Khi xuất `<mvu_state>` Showbiz: cập nhật ĐẦY ĐỦ tất cả nhân vật trong nhóm đã tương tác trực tiếp cùng nhân vật chính vào `relations` (kèm `affinity`, `attitude` và `statusNote` tóm tắt 1 câu); TUYỆT ĐỐI KHÔNG đưa nhân vật chỉ xuất hiện ở `[Sổ tuyến ẩn]`/`<wave_parallel>` hay chỉ nhắc tên gián tiếp vào `relations`.',
         ]
       : []),
     ...(mvuEligibility.eligible && mvuEligibility.flavor === 'pokemon'
@@ -3919,8 +4013,9 @@ function buildContinueFragmentMessages(
   });
   msgs.push({
     role: 'user',
-    content:
-      'Hãy viết nối tiếp ngay lập tức từ đúng chỗ câu/đoạn trên đang bị ngắt dở để hoàn tất trọn vẹn lượt này (không lặp lại phần đã viết).',
+    content: needsLongContinueDepth
+      ? `Hãy viết nối tiếp ngay lập tức từ đúng chỗ câu/đoạn trên đang bị ngắt dở (không lặp lại phần đã viết), triển khai sâu đủ 3 lớp và đưa tổng chính văn đạt tối thiểu 2.500–3.500+ chữ trước khi khép lượt (tuyệt đối không kết thúc cảnh vội vàng hay bắt chước lượt cũ).`
+      : 'Hãy viết nối tiếp ngay lập tức từ đúng chỗ câu/đoạn trên đang bị ngắt dở để hoàn tất trọn vẹn lượt này (không lặp lại phần đã viết).',
   });
 
   return msgs;
@@ -4134,7 +4229,7 @@ function buildSeamlessAutoResumeMessages(options: {
     missingTags.push('xuất đầy đủ khối <mvu_state>...</mvu_state>');
   }
 
-  const isLongProseResume = Boolean(state.longProseEnabled);
+  const isLongProseResume = isHighLengthProseConfig(state);
   const proseAlreadyStreamed = stripStoryPlanningAndMeta(accumulatedRaw).trim();
   const streamedWordCount = proseAlreadyStreamed
     ? proseAlreadyStreamed.split(/\s+/).filter(Boolean).length
@@ -4156,9 +4251,9 @@ function buildSeamlessAutoResumeMessages(options: {
     `Nhân vật chính ({{user}}): ${mcName}${state.player?.role ? ` (${state.player.role})` : ''}${state.player?.pronoun ? ` · Xưng hô: ${state.player.pronoun}` : ''}.`,
     'QUY TẮC NỐI LUỒNG LIỀN MẠCH TUYỆT ĐỐI:',
     `1. Viết nối tiếp NGAY LẬP TỨC từ đúng ký tự cuối cùng của đoạn trợ lý đang dở ("...${exactTail}").`,
-    '2. TUYỆT ĐỐI KHÔNG lặp lại bất kỳ câu, ý hay thẻ mở nào đã xuất ở đoạn trên; KHÔNG tóm tắt lại, KHÔNG mở lại <wave_mind> và KHÔNG viết suy nghĩ tiếng Anh.',
+    '2. TUYỆT ĐỐI KHÔNG lặp lại bất kỳ câu, ý hay thẻ mở nào đã xuất ở đoạn trên; KHÔNG tóm tắt lại, KHÔNG mở lại <wave_mind>/<lk_mind> và KHÔNG viết suy nghĩ tiếng Anh.',
     needsMoreLongProseDepth
-      ? `3. GIỮ TRỌN NHỊP TRƯỜNG THIÊN (3.000 – 4.000 CHỮ CHÍNH VĂN): Phần chính văn đã xuất mới đạt khoảng ${streamedWordCount} chữ — TUYỆT ĐỐI KHÔNG vội tóm tắt, không gom đối thoại hay chốt cảnh sớm chỉ vì luồng vừa nối lại. Hãy tiếp tục khai thác sâu từng phân đoạn, đối thoại có trọng lượng, chi tiết môi trường/trang phục/âm thanh và phản ứng tâm lý cho đến khi tổng chính văn chạm đủ 3.000 – 4.000 chữ rồi mới xuất thẻ kết lượt.`
+      ? `3. GIỮ TRỌN NHỊP TRƯỜNG THIÊN (TỐI THIỂU 2.500–3.500+ CHỮ CHÍNH VĂN): Phần chính văn đã xuất mới đạt khoảng ${streamedWordCount} chữ — TUYỆT ĐỐI KHÔNG vội tóm tắt, không kết thúc cảnh sớm chỉ vì luồng vừa nối lại. Hãy tiếp tục triển khai sâu đủ 3 lớp (tả sâu không gian/ánh sáng/chuyển động cơ thể/vi biểu cảm; hội thoại nhiều nhịp kèm tâm lý xen kẽ không tóm tắt; diễn biến tiếp nối mở tình huống mới) cho đến khi tổng chính văn chạm tối thiểu 2.500–3.500 chữ (khuyến khích 3.000–3.500+ chữ, không tính thẻ meta/biến) rồi mới xuất thẻ kết lượt.`
       : '',
     missingTags.length > 0
       ? `${needsMoreLongProseDepth ? '4' : '3'}. Sau khi hoàn tất trọn vẹn chính văn (hoặc đóng phần thẻ đang dở), BẮT BUỘC ${missingTags.join(' rồi ')} và DỪNG NGAY lập tức.`
@@ -4236,7 +4331,7 @@ function buildSeamlessAutoResumeMessages(options: {
       hasUnclosedUpdateVariable
         ? `Luồng vừa bị ngắt ngay bên trong thẻ <UpdateVariable>. Hãy tiếp tục xuất chính xác phần JSONPatch và thẻ đóng </UpdateVariable>${!/<\/lk_choices>/i.test(accumulatedRaw) ? ' cùng <lk_choices>...</lk_choices>' : ''} ngay từ ký tự cuối cùng ở trên, không lặp lại phần đã xuất.`
         : needsMoreLongProseDepth
-          ? `Luồng mạng vừa bị ngắt giữa chừng ngay sau đoạn "...${exactTail}" (chính văn hiện mới khoảng ${streamedWordCount} chữ). Hãy viết nối tiếp liền mạch ngay từ đúng ký tự cuối cùng đó, giữ trọn chiều sâu chế độ Trường thiên (không tóm tắt, không chuyển cảnh sớm) cho đến khi tổng chính văn chạm đủ 3.000 – 4.000 chữ${missingTags.length > 0 ? ' rồi mới xuất đầy đủ thẻ cuối lượt' : ''}.`
+          ? `Luồng mạng vừa bị ngắt giữa chừng ngay sau đoạn "...${exactTail}" (chính văn hiện mới khoảng ${streamedWordCount} chữ). Hãy viết nối tiếp liền mạch ngay từ đúng ký tự cuối cùng đó, triển khai sâu đủ 3 lớp (tả sâu không gian/ánh sáng/cơ thể/vi biểu cảm; hội thoại nhiều nhịp kèm tâm lý xen kẽ không tóm tắt; diễn biến tiếp nối mở tình huống mới, không kết thúc cảnh vội vàng) cho đến khi tổng chính văn đạt tối thiểu 2.500–3.500+ chữ${missingTags.length > 0 ? ' rồi mới xuất đầy đủ thẻ cuối lượt' : ''}.`
           : `Luồng mạng vừa bị ngắt giữa chừng ngay sau đoạn "...${exactTail}". Hãy viết nối tiếp liền mạch ngay từ đúng ký tự cuối cùng đó (không lặp lại chữ/ý đã xuất) cho đến khi hoàn tất trọn vẹn lượt truyện${missingTags.length > 0 ? ' và đầy đủ thẻ cuối lượt' : ''}.`,
   });
 
@@ -4752,7 +4847,7 @@ export async function executeModelTurn(options: {
             state.config,
             undefined,
             DEFAULT_CHAT_COMPLETIONS_MAX_TOKENS,
-            { longProseEnabled: Boolean(state.longProseEnabled) },
+            { longProseEnabled: isHighLengthProseConfig(state) },
           );
 
           const buildRequestBodyForVariant = (
@@ -20508,48 +20603,32 @@ export async function generateWorldSetupWithAi(options: {
   if (preferredGenre === 'different_life') {
     await loadDifferentLifeFullLorebook();
   }
+  const filteredSetupLorebook = filterWorldLorebookForGenre(
+    Array.isArray(lorebookEntries) ? lorebookEntries : [],
+    preferredGenre,
+  );
   const effectiveSetupLorebook =
     preferredGenre === 'hong_kong'
-      ? mergeWithHkTriadBuiltInLorebook(
-          Array.isArray(lorebookEntries) ? lorebookEntries : [],
-        )
+      ? mergeWithHkTriadBuiltInLorebook(filteredSetupLorebook)
       : preferredGenre === 'esports'
-        ? mergeWithEsportsBuiltInLorebook(
-            Array.isArray(lorebookEntries) ? lorebookEntries : [],
-          )
+        ? mergeWithEsportsBuiltInLorebook(filteredSetupLorebook)
         : preferredGenre === 'court_intrigue'
-          ? mergeWithCourtIntrigueBuiltInLorebook(
-              Array.isArray(lorebookEntries) ? lorebookEntries : [],
-            )
+          ? mergeWithCourtIntrigueBuiltInLorebook(filteredSetupLorebook)
           : preferredGenre === 'dong_kinh'
-            ? mergeWithDongKinhBuiltInLorebook(
-                Array.isArray(lorebookEntries) ? lorebookEntries : [],
-              )
+            ? mergeWithDongKinhBuiltInLorebook(filteredSetupLorebook)
             : preferredGenre === 'hunter_jujutsu'
-            ? mergeWithHunterJujutsuBuiltInLorebook(
-                Array.isArray(lorebookEntries) ? lorebookEntries : [],
-              )
-            : preferredGenre === 'showbiz'
-              ? mergeWithShowbizBuiltInLorebook(
-                  Array.isArray(lorebookEntries) ? lorebookEntries : [],
-                )
-              : preferredGenre === 'apocalypse'
-                ? mergeWithApocalypseBuiltInLorebook(
-                    Array.isArray(lorebookEntries) ? lorebookEntries : [],
-                  )
-                : preferredGenre === 'xuanhuan'
-                  ? mergeWithDouluoBuiltInLorebook(
-                      Array.isArray(lorebookEntries) ? lorebookEntries : [],
-                    )
-                  : preferredGenre === 'different_life'
-                    ? mergeWithDifferentLifeBuiltInLorebook(
-                        Array.isArray(lorebookEntries) ? lorebookEntries : [],
-                      )
-                    : preferredGenre === 'scifi'
-                      ? mergeWithCyberpunkBuiltInLorebook(
-                          Array.isArray(lorebookEntries) ? lorebookEntries : [],
-                        )
-                      : lorebookEntries;
+              ? mergeWithHunterJujutsuBuiltInLorebook(filteredSetupLorebook)
+              : preferredGenre === 'showbiz'
+                ? mergeWithShowbizBuiltInLorebook(filteredSetupLorebook)
+                : preferredGenre === 'apocalypse'
+                  ? mergeWithApocalypseBuiltInLorebook(filteredSetupLorebook)
+                  : preferredGenre === 'xuanhuan'
+                    ? mergeWithDouluoBuiltInLorebook(filteredSetupLorebook)
+                    : preferredGenre === 'different_life'
+                      ? mergeWithDifferentLifeBuiltInLorebook(filteredSetupLorebook)
+                      : preferredGenre === 'scifi'
+                        ? mergeWithCyberpunkBuiltInLorebook(filteredSetupLorebook)
+                        : filteredSetupLorebook;
   const lorebookPayload = buildLorebookWorldSetupBlock(effectiveSetupLorebook);
   const hasLorebook = lorebookPayload.includedCount > 0;
   const rawCleanIdea = (idea || '').trim().slice(0, WORLD_SETUP_IDEA_MAX_CHARS);

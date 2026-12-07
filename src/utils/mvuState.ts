@@ -138,6 +138,7 @@ import {
   buildDongKinhMvuPromptDirective,
   createDefaultDongKinhMeta,
   extractDongKinhJsonPatchFromText,
+  isDongKinhJsonPatchOps,
   mergeMvuDongKinhMeta,
   sanitizeMvuDongKinhMeta,
   syncDongKinhSnapshotFromMeta,
@@ -2248,7 +2249,8 @@ export function getMvuEligibility(state?: ArkState | null): MvuEligibility {
 
   if (
     (!genre || MODERN_NON_MVU_GENRES.has(genre)) &&
-    (SHOWBIZ_HINT_RE.test(worldCoreText) || Boolean(state.showbizPhone))
+    (SHOWBIZ_HINT_RE.test(worldCoreText) ||
+      hasSubstantialShowbizPhoneForMvu(state.showbizPhone))
   ) {
     return { eligible: true, flavor: 'showbiz' };
   }
@@ -2295,7 +2297,10 @@ export function getMvuEligibility(state?: ArkState | null): MvuEligibility {
     return { eligible: true, flavor: 'wuxia' };
   }
 
-  if (SHOWBIZ_HINT_RE.test(worldCoreText) || Boolean(state.showbizPhone)) {
+  if (
+    SHOWBIZ_HINT_RE.test(worldCoreText) ||
+    hasSubstantialShowbizPhoneForMvu(state.showbizPhone)
+  ) {
     return { eligible: true, flavor: 'showbiz' };
   }
 
@@ -2357,6 +2362,150 @@ export function getMvuEligibility(state?: ArkState | null): MvuEligibility {
   }
 
   return { eligible: false, flavor: 'xianxia' };
+}
+
+function hasSubstantialShowbizPhoneForMvu(
+  phone?: ShowbizPhoneState | null,
+): boolean {
+  if (!phone || typeof phone !== 'object') return false;
+  if (phone.customDisplayName?.trim()) return true;
+  if (Array.isArray(phone.musicReleases) && phone.musicReleases.length > 0) return true;
+  if (Array.isArray(phone.posts) && phone.posts.length > 0) return true;
+  if (Array.isArray(phone.newsArticles) && phone.newsArticles.length > 0) return true;
+  if (Array.isArray(phone.threadsPosts) && phone.threadsPosts.length > 0) return true;
+  if (Array.isArray(phone.xPosts) && phone.xPosts.length > 0) return true;
+  if (Array.isArray(phone.redditPosts) && phone.redditPosts.length > 0) return true;
+  if (Array.isArray(phone.contacts) && phone.contacts.length > 0) return true;
+  if (
+    phone.dmThreads &&
+    Object.values(phone.dmThreads).some((list) => Array.isArray(list) && list.length > 0)
+  ) {
+    return true;
+  }
+  const eco = phone.economy;
+  if (
+    eco &&
+    ((typeof eco.personalBalanceUsd === 'number' && eco.personalBalanceUsd > 0) ||
+      (Array.isArray(eco.ventures) && eco.ventures.length > 0) ||
+      (Array.isArray(eco.contracts) && eco.contracts.length > 0))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+const ANCIENT_LEAK_TEXT_RE =
+  /(?:phủ\s*khai\s*phong|cầu\s*kim\s*lương|biện\s*kinh|năm\s*tuyên\s*hòa|tuyên\s*hòa\s*thứ\s*sáu|2\.?400\s*văn|khách\s*trú\s*cầu\s*kim\s*lương|ngọc\s*giản\s*tu\s*chân|chùa\s*đại\s*tương\s*quốc|chợ\s*đêm\s*châu\s*kiều|cư\s*sĩ\s*u\s*lan|người\s*hầu\s*gái\s*trong\s*nhà)/i;
+
+const ANCIENT_LEAK_NPC_NAME_RE = /^(?:yến\s*nhi|mạnh\s*nguyên\s*lão|khách\s*trú\s*cầu\s*kim\s*lương)$/i;
+
+function scrubAncientLeaksFromSnapshot(
+  snapshot: MvuSnapshot,
+  options?: { isShowbiz?: boolean; defaultLocation?: string },
+): { snapshot: MvuSnapshot; changed: boolean } {
+  let changed = false;
+  const isShowbiz = Boolean(options?.isShowbiz || snapshot.showbiz);
+  const fallbackLoc =
+    options?.defaultLocation || (isShowbiz ? 'Los Angeles, USA' : '');
+
+  const nextDestiny = { ...snapshot.destiny };
+  if (nextDestiny.location && ANCIENT_LEAK_TEXT_RE.test(nextDestiny.location)) {
+    nextDestiny.location = fallbackLoc;
+    changed = true;
+  } else if (isShowbiz && !nextDestiny.location?.trim() && fallbackLoc) {
+    nextDestiny.location = fallbackLoc;
+    changed = true;
+  }
+  if (nextDestiny.faction && ANCIENT_LEAK_TEXT_RE.test(nextDestiny.faction)) {
+    delete nextDestiny.faction;
+    changed = true;
+  }
+  if (nextDestiny.title && ANCIENT_LEAK_TEXT_RE.test(nextDestiny.title)) {
+    nextDestiny.title = '';
+    changed = true;
+  }
+  if (nextDestiny.fortune && ANCIENT_LEAK_TEXT_RE.test(nextDestiny.fortune)) {
+    nextDestiny.fortune = '';
+    changed = true;
+  }
+  if (nextDestiny.realm && ANCIENT_LEAK_TEXT_RE.test(nextDestiny.realm)) {
+    nextDestiny.realm = '';
+    changed = true;
+  }
+  if (nextDestiny.aptitude && ANCIENT_LEAK_TEXT_RE.test(nextDestiny.aptitude)) {
+    nextDestiny.aptitude = '';
+    changed = true;
+  }
+
+  let nextVitals = snapshot.vitals;
+  if (nextVitals) {
+    const vCopy = { ...nextVitals };
+    let vChanged = false;
+    if (vCopy.currency && ANCIENT_LEAK_TEXT_RE.test(vCopy.currency)) {
+      delete vCopy.currency;
+      vChanged = true;
+    }
+    if (vCopy.reputation && ANCIENT_LEAK_TEXT_RE.test(vCopy.reputation)) {
+      delete vCopy.reputation;
+      vChanged = true;
+    }
+    if (vCopy.condition && ANCIENT_LEAK_TEXT_RE.test(vCopy.condition)) {
+      vCopy.condition = '';
+      vChanged = true;
+    }
+    if (vChanged) {
+      nextVitals = vCopy;
+      changed = true;
+    }
+  }
+
+  const prevRels = snapshot.relations || [];
+  const nextRels = prevRels.filter((r) => {
+    const name = (r?.name || '').trim();
+    const note = `${r?.kind || ''} ${r?.faction || ''} ${r?.statusNote || ''}`;
+    if (ANCIENT_LEAK_NPC_NAME_RE.test(name) && ANCIENT_LEAK_TEXT_RE.test(`${name} ${note}`)) {
+      return false;
+    }
+    if (ANCIENT_LEAK_TEXT_RE.test(note)) return false;
+    return true;
+  });
+  if (nextRels.length !== prevRels.length) changed = true;
+
+  const working: MvuSnapshot = {
+    ...snapshot,
+    destiny: nextDestiny,
+    ...(nextVitals ? { vitals: nextVitals } : {}),
+    relations: nextRels,
+  };
+
+  if (isShowbiz) {
+    const offGenreKeys: Array<keyof MvuSnapshot> = [
+      'dongKinh',
+      'court',
+      'xianxia',
+      'douluo',
+      'apocalypse',
+      'hongKong',
+      'esports',
+      'hunter',
+      'pokemon',
+      'journal',
+      'differentLife',
+      'cyberpunk',
+    ];
+    for (const k of offGenreKeys) {
+      if (working[k] !== undefined) {
+        delete working[k];
+        changed = true;
+      }
+    }
+    if (working.equipment) {
+      delete working.equipment;
+      changed = true;
+    }
+  }
+
+  return changed ? { snapshot: working, changed: true } : { snapshot, changed: false };
 }
 
 function cleanStr(val: unknown, maxLen = 280): string {
@@ -4920,18 +5069,6 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     douluo = sanitizeMvuDouluoMeta(rawDouluo);
   }
 
-  // Optional Đông Kinh Mộng Hoa Lục (Northern Song 1124) metadata
-  let dongKinh: MvuDongKinhMeta | undefined;
-  const rawDongKinh =
-    root.dongKinh && typeof root.dongKinh === 'object'
-      ? (root.dongKinh as Record<string, unknown>)
-      : root['Thời gian'] || root['Hành tung'] || root['Tài sản'] || root['Túi tiền']
-        ? root
-        : null;
-  if (rawDongKinh) {
-    dongKinh = sanitizeMvuDongKinhMeta(rawDongKinh);
-  }
-
   // Optional Cuộc Đời Khác Biệt v1.4 metadata
   let differentLife: MvuDifferentLifeMeta | undefined;
   const rawDifferentLife =
@@ -4950,6 +5087,34 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
       : null;
   if (rawCyberpunk) {
     cyberpunk = sanitizeMvuCyberpunkMeta(rawCyberpunk);
+  }
+
+  // Optional Đông Kinh Mộng Hoa Lục (Northern Song 1124) metadata
+  // Only parse when no other explicit genre-specific MVU payload already exists on the snapshot
+  const hasOtherFlavorPayload = Boolean(
+    showbiz ||
+      pokemon ||
+      hongKong ||
+      esports ||
+      hunter ||
+      court ||
+      apocalypse ||
+      douluo ||
+      differentLife ||
+      cyberpunk ||
+      journal ||
+      xianxia,
+  );
+  let dongKinh: MvuDongKinhMeta | undefined;
+  const rawDongKinh = !hasOtherFlavorPayload
+    ? root.dongKinh && typeof root.dongKinh === 'object'
+      ? (root.dongKinh as Record<string, unknown>)
+      : root['Thời gian'] || root['Hành tung'] || root['Tài sản'] || root['Túi tiền']
+        ? root
+        : null
+    : null;
+  if (rawDongKinh) {
+    dongKinh = sanitizeMvuDongKinhMeta(rawDongKinh);
   }
 
   const consolidatedInventory =
@@ -5233,22 +5398,32 @@ export function extractMvuStateFromText(
         // Safely skip malformed Apocalypse variable patch
       }
 
-      try {
-        const patchOps = extractDongKinhJsonPatchFromText(source, {
-          requireClosed: options?.requireClosed,
-        });
-        if (patchOps.length > 0) {
-          const baseMeta =
-            options?.previousMvu?.dongKinh || createDefaultDongKinhMeta();
-          const patchedMeta = applyDongKinhJsonPatch(baseMeta, patchOps);
-          return syncDongKinhSnapshotFromMeta(
-            patchedMeta,
-            options?.previousMvu,
-            options?.mcName,
-          );
+      const allowDongKinhPatch =
+        !options?.flavor ||
+        options.flavor === 'dong_kinh' ||
+        options.flavor === 'xianxia' ||
+        Boolean(options?.previousMvu?.dongKinh);
+      if (allowDongKinhPatch && options?.flavor !== 'showbiz') {
+        try {
+          const patchOps = extractDongKinhJsonPatchFromText(source, {
+            requireClosed: options?.requireClosed,
+          });
+          const isDongKinhBlock =
+            options?.flavor === 'dong_kinh' ||
+            Boolean(options?.previousMvu?.dongKinh) ||
+            isDongKinhJsonPatchOps(patchOps);
+          if (isDongKinhBlock && patchOps.length > 0) {
+            const baseMeta = options?.previousMvu?.dongKinh || null;
+            const patchedMeta = applyDongKinhJsonPatch(baseMeta, patchOps);
+            return syncDongKinhSnapshotFromMeta(
+              patchedMeta,
+              options?.previousMvu,
+              options?.mcName,
+            );
+          }
+        } catch {
+          // Safely skip malformed DongKinh variable patch
         }
-      } catch {
-        // Safely skip malformed DongKinh variable patch
       }
     }
 
@@ -6513,6 +6688,8 @@ export function sanitizeMvuSnapshotInventory(
 
 export interface ShowbizTurnsSanitizeContext {
   isShowbiz?: boolean;
+  worldGenre?: string;
+  defaultLocation?: string;
   mcName?: string;
   player?: PlayerInfo;
   showbizPhone?: ShowbizPhoneState;
@@ -6522,8 +6699,21 @@ export interface ShowbizTurnsSanitizeContext {
   memoryEntries?: MemoryEntry[];
 }
 
+const MODERN_SCRUB_GENRES = new Set([
+  'showbiz',
+  'slice_of_life',
+  'urban',
+  'different_life',
+  'scifi',
+  'esports',
+  'hong_kong',
+  'hunter_jujutsu',
+  'apocalypse',
+  'pokemon',
+]);
+
 /**
- * Sanitizes and deduplicates MVU inventory (plus Showbiz friends/stars cleanup) across all turns in a loaded save/slot.
+ * Sanitizes and deduplicates MVU inventory (plus Showbiz friends/stars cleanup and cross-genre leak scrubbing) across all turns in a loaded save/slot.
  */
 export function sanitizeTurnsMvuSnapshots(
   turns: Turn[],
@@ -6542,6 +6732,15 @@ export function sanitizeTurnsMvuSnapshots(
       break;
     }
   }
+  const normalizedGenre = String(showbizContext?.worldGenre || '')
+    .trim()
+    .toLowerCase();
+  const isShowbizSave = Boolean(
+    showbizContext?.isShowbiz || normalizedGenre === 'showbiz',
+  );
+  const shouldScrubAncient =
+    isShowbizSave || MODERN_SCRUB_GENRES.has(normalizedGenre);
+
   let anyChanged = false;
   const nextTurns: Turn[] = [];
   for (let idx = 0; idx < turns.length; idx += 1) {
@@ -6552,6 +6751,28 @@ export function sanitizeTurnsMvuSnapshots(
     }
     let working = turn.mvuState;
     let turnChanged = false;
+
+    if (shouldScrubAncient || working.showbiz) {
+      const scrubbed = scrubAncientLeaksFromSnapshot(working, {
+        isShowbiz: isShowbizSave || Boolean(working.showbiz),
+        defaultLocation:
+          showbizContext?.defaultLocation ||
+          (isShowbizSave ? 'Los Angeles, USA' : undefined),
+      });
+      if (scrubbed.changed) {
+        working = scrubbed.snapshot;
+        turnChanged = true;
+      }
+      if (
+        normalizedGenre &&
+        normalizedGenre !== 'dong_kinh' &&
+        working.dongKinh !== undefined
+      ) {
+        working = { ...working, dongKinh: undefined };
+        delete working.dongKinh;
+        turnChanged = true;
+      }
+    }
 
     const cleanedInv = sanitizeMvuSnapshotInventory(working, turn.assistant);
     if (cleanedInv.changed) {
@@ -6564,7 +6785,8 @@ export function sanitizeTurnsMvuSnapshots(
       !working.esports &&
       !working.hunter &&
       !working.pokemon &&
-      !working.showbiz
+      !working.showbiz &&
+      !isShowbizSave
     ) {
       const cleanedRealm = reconcileMvuSnapshotJianghuRealm(working);
       if (cleanedRealm.changed && cleanedRealm.snapshot) {
@@ -6581,7 +6803,7 @@ export function sanitizeTurnsMvuSnapshots(
       !working.hunter &&
       !working.journal &&
       !working.xianxia &&
-      !showbizContext?.isShowbiz
+      !isShowbizSave
     ) {
       const cleanedPvc = reconcileMvuSnapshotWuxiaPvc(working);
       if (cleanedPvc.changed && cleanedPvc.snapshot) {
@@ -6590,7 +6812,7 @@ export function sanitizeTurnsMvuSnapshots(
       }
     }
 
-    if (working.showbiz || showbizContext?.isShowbiz) {
+    if (working.showbiz || isShowbizSave) {
       const isLatestMvuTurn = idx === lastMvuTurnIdx;
       const turnSliceForSync: Turn[] = [
         ...nextTurns,
@@ -6881,6 +7103,10 @@ export function mergeMvuSnapshotPreservingHistory(options: {
   } = options;
 
   const finalizeShowbizSnapshot = (snap: MvuSnapshot): MvuSnapshot => {
+    const scrubbedSnap = scrubAncientLeaksFromSnapshot(snap, {
+      isShowbiz: true,
+      defaultLocation: 'Los Angeles, USA',
+    }).snapshot;
     const turnsWithCurrent =
       currentTurnProse.trim() || currentTurnRawAssistant.trim()
         ? [
@@ -6898,9 +7124,13 @@ export function mergeMvuSnapshotPreservingHistory(options: {
         : historicalTurns;
     return (
       sanitizeAndSyncShowbizMvuSnapshot({
-        snapshot: snap,
+        snapshot: scrubbedSnap,
         mcName:
-          mcName || snap.destiny?.name || snap.destiny?.title || player?.name || '',
+          mcName ||
+          scrubbedSnap.destiny?.name ||
+          scrubbedSnap.destiny?.title ||
+          player?.name ||
+          '',
         player,
         showbizPhone,
         turns: turnsWithCurrent,
@@ -6908,7 +7138,7 @@ export function mergeMvuSnapshotPreservingHistory(options: {
         companionNpcs,
         characterStates,
         memoryEntries,
-      }).snapshot || snap
+      }).snapshot || scrubbedSnap
     );
   };
 
@@ -7594,38 +7824,65 @@ export function mergeMvuSnapshotPreservingHistory(options: {
     incoming.cyberpunk,
   );
 
-  const combinedSnapshot: MvuSnapshot = {
-    destiny: mergedDestiny,
-    ...(mergedVitals ? { vitals: mergedVitals } : {}),
-    ...(hasAnyEquipment ? { equipment: mergedEquipment } : {}),
-    techniques: mergedTechniques,
-    inventory: mergedInventory,
-    relations: mergedRelations,
-    ...(mergedObjectives && mergedObjectives.length > 0
-      ? { objectives: mergedObjectives }
-      : {}),
-    ...(mergedRumors && mergedRumors.length > 0 ? { rumors: mergedRumors } : {}),
-    ...(mergedJournal ? { journal: mergedJournal } : {}),
-    ...(mergedXianxia ? { xianxia: mergedXianxia } : {}),
-    ...(mergedShowbiz ? { showbiz: mergedShowbiz } : {}),
-    ...(mergedPokemon ? { pokemon: mergedPokemon } : {}),
-    ...(mergedHongKong ? { hongKong: mergedHongKong } : {}),
-    ...(mergedEsports ? { esports: mergedEsports } : {}),
-    ...(mergedHunter ? { hunter: mergedHunter } : {}),
-    ...(mergedCourt ? { court: mergedCourt } : {}),
-    ...(mergedApocalypse ? { apocalypse: mergedApocalypse } : {}),
-    ...(mergedDouluo ? { douluo: mergedDouluo } : {}),
-    ...(mergedDongKinh ? { dongKinh: mergedDongKinh } : {}),
-    ...(mergedDifferentLife ? { differentLife: mergedDifferentLife } : {}),
-    ...(mergedCyberpunk ? { cyberpunk: mergedCyberpunk } : {}),
-    ...(mergedPortraitImage ? { portraitImage: mergedPortraitImage } : {}),
-    ...(carriedDeletedInv.length > 0
-      ? { deletedInventoryKeys: carriedDeletedInv }
-      : {}),
-    ...(carriedDeletedRel.length > 0
-      ? { deletedRelationKeys: carriedDeletedRel }
-      : {}),
-  };
+  const combinedSnapshot: MvuSnapshot =
+    flavor === 'showbiz'
+      ? {
+          destiny: mergedDestiny,
+          ...(mergedVitals ? { vitals: mergedVitals } : {}),
+          techniques: mergedTechniques,
+          inventory: mergedInventory,
+          relations: mergedRelations,
+          ...(mergedObjectives && mergedObjectives.length > 0
+            ? { objectives: mergedObjectives }
+            : {}),
+          ...(mergedRumors && mergedRumors.length > 0
+            ? { rumors: mergedRumors }
+            : {}),
+          ...(mergedShowbiz ? { showbiz: mergedShowbiz } : {}),
+          ...(mergedPortraitImage ? { portraitImage: mergedPortraitImage } : {}),
+          ...(carriedDeletedInv.length > 0
+            ? { deletedInventoryKeys: carriedDeletedInv }
+            : {}),
+          ...(carriedDeletedRel.length > 0
+            ? { deletedRelationKeys: carriedDeletedRel }
+            : {}),
+        }
+      : {
+          destiny: mergedDestiny,
+          ...(mergedVitals ? { vitals: mergedVitals } : {}),
+          ...(hasAnyEquipment ? { equipment: mergedEquipment } : {}),
+          techniques: mergedTechniques,
+          inventory: mergedInventory,
+          relations: mergedRelations,
+          ...(mergedObjectives && mergedObjectives.length > 0
+            ? { objectives: mergedObjectives }
+            : {}),
+          ...(mergedRumors && mergedRumors.length > 0
+            ? { rumors: mergedRumors }
+            : {}),
+          ...(mergedJournal ? { journal: mergedJournal } : {}),
+          ...(mergedXianxia ? { xianxia: mergedXianxia } : {}),
+          ...(mergedShowbiz ? { showbiz: mergedShowbiz } : {}),
+          ...(mergedPokemon ? { pokemon: mergedPokemon } : {}),
+          ...(mergedHongKong ? { hongKong: mergedHongKong } : {}),
+          ...(mergedEsports ? { esports: mergedEsports } : {}),
+          ...(mergedHunter ? { hunter: mergedHunter } : {}),
+          ...(mergedCourt ? { court: mergedCourt } : {}),
+          ...(mergedApocalypse ? { apocalypse: mergedApocalypse } : {}),
+          ...(mergedDouluo ? { douluo: mergedDouluo } : {}),
+          ...(mergedDongKinh ? { dongKinh: mergedDongKinh } : {}),
+          ...(mergedDifferentLife
+            ? { differentLife: mergedDifferentLife }
+            : {}),
+          ...(mergedCyberpunk ? { cyberpunk: mergedCyberpunk } : {}),
+          ...(mergedPortraitImage ? { portraitImage: mergedPortraitImage } : {}),
+          ...(carriedDeletedInv.length > 0
+            ? { deletedInventoryKeys: carriedDeletedInv }
+            : {}),
+          ...(carriedDeletedRel.length > 0
+            ? { deletedRelationKeys: carriedDeletedRel }
+            : {}),
+        };
 
   if (flavor === 'showbiz') {
     return finalizeShowbizSnapshot(combinedSnapshot);
@@ -8986,7 +9243,7 @@ export function buildMvuSystemPromptDirective(options: {
         faction: 'Công ty quản lý hiện tại hoặc "Nghệ sĩ Độc lập"',
         guild: 'Tên Công ty Giải trí / Studio riêng (nếu đã thành lập)',
         fortune: 'Dòng tít bìa tạp chí ngắn về tình thế hiện tại',
-        location: 'Địa điểm hiện tại vừa kết thúc',
+        location: 'Địa điểm hiện tại vừa kết thúc (VD: Los Angeles, USA)',
       },
       vitals: {
         hp: { current: 92, max: 100 },
@@ -9011,7 +9268,7 @@ export function buildMvuSystemPromptDirective(options: {
       ],
       showbiz: {
         storyDate: 'VD: 18/06/2025 · 20:30',
-        schedule: 'Lịch trình hiện tại hoặc kế tiếp (VD: Thu âm phòng thu / Dự Fashion Week)',
+        schedule: 'Lịch trình hiện tại hoặc kế tiếp (VD: Thu âm phòng thu tại Los Angeles / Dự Fashion Week)',
         headline: 'Dòng tít bìa tạp chí VOGUE / BILLBOARD về nhân vật chính',
         stageName: 'Nghệ danh',
         roles: ['Ca sĩ', 'Producer', 'Nhà thiết kế'],
@@ -9081,7 +9338,7 @@ export function buildMvuSystemPromptDirective(options: {
           ],
         },
         assets: [
-          { name: 'Tên Bất động sản / Siêu xe / Cổ phần / Đồng hồ xa xỉ', category: 'real_estate | vehicles | equity | luxury', valuation: '$2.4M', location: 'Vị trí / Hãng', note: 'Ghi chú ngắn' },
+          { name: 'Tên Bất động sản / Siêu xe / Cổ phần / Đồng hồ xa xỉ', category: 'real_estate | vehicles | equity | luxury', valuation: '$2.4M', location: 'Los Angeles, USA', note: 'Ghi chú ngắn' },
         ],
         family: {
           maritalStatus: 'Độc thân | Hẹn hò bí mật | Đã kết hôn',
@@ -9132,7 +9389,8 @@ export function buildMvuSystemPromptDirective(options: {
       '[CHỈ THỊ BẮT BUỘC CUỐI MỌI LƯỢT — BẢNG MVU SHOWBIZ ĐỘC QUYỀN (<mvu_state>)]',
       'ÁP DỤNG CHO MỌI LƯỢT TRUYỆN GIẢI TRÍ / SHOWBIZ (cả Trang 1 mở màn lẫn mọi trang tiếp theo, kể cả khi người chơi gọi "(cập nhật MVU theo chính văn)"):',
       '- THỨ TỰ THẺ BẮT BUỘC: CHỈ xuất thẻ `<mvu_state>...</mvu_state>` SAU KHI đã viết trọn vẹn chính văn và đóng `</content>` (nếu có dùng `<content>`), và ngay trước `<lk_choices>`.',
-      '- ĐỒNG BỘ CHÍNH XÁC 100% THEO CHÍNH VĂN ("Chính văn sao → MVU vậy"): Cập nhật Tiền Mặt (`cashLabel`), Tổng Tài Sản Ròng (`netWorthLabel`), Lượng Fan (`fansLabel`), Hạng Sao (`starTier`), Thể Lực (`vitals.hp`), Tinh Thần/Cảm Hứng (`showbiz.inspiration`), Độ Hot & Áp Lực Dư Luận (`showbiz.heat`), Kỹ năng, Sản phẩm Âm nhạc, Hợp đồng, Công ty/Studio, Thương hiệu Thời trang, Tài sản, Gia đình, **BXH & Sao** (`showbiz.charts` / `showbiz.regionalStars` — gom đầy đủ nghệ sĩ BXH và sao Hoa ngữ/Trung Quốc như region `"china"` cùng các khu vực khác), **Fan** (`showbiz.fandom`) và `hotSearch` khớp tuyệt đối diễn biến truyện. CẤM tự bịa thành tích hay tài sản chưa xuất hiện.',
+      '- CHỈ TRÍCH XUẤT SỰ THẬT TỪ CHÍNH VĂN HIỆN TẠI: CHỈ trích xuất và cập nhật những thông tin thực sự xuất hiện trong chính văn hiện tại hoặc đã được xác nhận ở lượt trước. Trường nào chưa có trong chính văn thì giữ nguyên giá trị hiện tại hoặc để chuỗi rỗng "" / mảng rỗng [] (địa điểm mặc định theo bối cảnh Showbiz hiện đại nếu chưa rõ là "Los Angeles, USA"). TUYỆT ĐỐI CẤM tự bịa thành tích, bịa tài sản, hoặc mượn địa danh/tiền tệ/nhân vật từ thể loại cổ trang hay thể loại khác.',
+      '- ĐỒNG BỘ CHÍNH XÁC 100% THEO CHÍNH VĂN ("Chính văn sao → MVU vậy"): Cập nhật Tiền Mặt (`cashLabel`), Tổng Tài Sản Ròng (`netWorthLabel`), Lượng Fan (`fansLabel`), Hạng Sao (`starTier`), Thể Lực (`vitals.hp`), Tinh Thần/Cảm Hứng (`showbiz.inspiration`), Độ Hot & Áp Lực Dư Luận (`showbiz.heat`), Kỹ năng, Sản phẩm Âm nhạc, Hợp đồng, Công ty/Studio, Thương hiệu Thời trang, Tài sản, Gia đình, **BXH & Sao** (`showbiz.charts` / `showbiz.regionalStars` — gom đầy đủ nghệ sĩ BXH và sao Hoa ngữ/Trung Quốc như region `"china"` cùng các khu vực khác), **Fan** (`showbiz.fandom`) và `hotSearch` khớp tuyệt đối diễn biến truyện.',
       '- QUY TẮC BẮT BUỘC VỀ TAB "BẠN BÈ" (`relations`):',
       '  + CHỈ ghi nhận gia đình, người yêu/bạn đời, bạn bè thân thiết, đồng nghiệp/đối tác/quản lý thực sự đã gặp mặt, nhắn tin, trò chuyện hoặc tương tác TRỰC TIẾP với nhân vật chính trong chính văn.',
       '  + CẬP NHẬT ĐẦY ĐỦ CẢ NHÓM (KHÔNG BỎ SÓT): Khi nhân vật chính gặp gỡ, ăn uống, họp mặt, thu âm, dự tiệc hoặc trò chuyện cùng một nhóm nhiều người trong cùng một cảnh, BẮT BUỘC thêm/cập nhật ĐẦY ĐỦ tất cả các thành viên đã tương tác trực tiếp trong cảnh đó vào `relations` của `<mvu_state>` (tuyệt đối không bỏ sót bất kỳ thành viên nào trong nhóm).',
@@ -9789,6 +10047,12 @@ export function seedInitialMvuFromWorldSetup(params: {
   }
 
   const baseDestiny = baseSnapshot?.destiny;
+  const rawWorldLoc = (world.region || world.name || '').trim();
+  const showbizDefaultLoc =
+    !rawWorldLoc ||
+    /^thế\s*giới\s*(?:mới|hiện\s*đại|showbiz|giải\s*trí)$/i.test(rawWorldLoc)
+      ? 'Los Angeles, USA'
+      : rawWorldLoc;
   const mergedDestiny: MvuDestinyProfile = {
     ...(baseDestiny || {}),
     name: mcName,
@@ -9799,7 +10063,9 @@ export function seedInitialMvuFromWorldSetup(params: {
     realm: baseDestiny?.realm || '',
     aptitude: baseDestiny?.aptitude || '',
     fortune: baseDestiny?.fortune || '',
-    location: baseDestiny?.location || world.name || '',
+    location:
+      baseDestiny?.location ||
+      (flavor === 'showbiz' ? showbizDefaultLoc : rawWorldLoc),
     bodyStatus:
       baseDestiny?.bodyStatus ||
       (genderAgeLabel ? `${genderAgeLabel} · Sung mãn` : 'Sung mãn · Khởi đầu hành trình'),

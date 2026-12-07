@@ -143,6 +143,68 @@ export function createDefaultDongKinhMeta(): MvuDongKinhMeta {
   };
 }
 
+export function createEmptyDongKinhMeta(): MvuDongKinhMeta {
+  return {
+    time: {
+      era: '',
+      date: '',
+      hour: '',
+      weather: '',
+      solarTerm: '',
+    },
+    affairs: {
+      rumor: '',
+      market: '',
+      curfew: '',
+      courtSituation: '',
+    },
+    travel: {
+      location: '',
+      destination: '',
+    },
+    wealth: {
+      cash: 0,
+      silver: 0,
+      estate: '',
+    },
+    relations: [],
+    reputation: [],
+    tasks: {
+      current: '',
+      todos: [],
+    },
+  };
+}
+
+const DONG_KINH_PATCH_ROOT_KEYS = new Set([
+  'thoi gian',
+  'the su',
+  'hanh tung',
+  'tai san',
+  'tui tien',
+  'quan he',
+  'danh tieng',
+  'cong viec',
+  'su viec',
+  'time',
+  'affairs',
+  'travel',
+  'wealth',
+  'reputation',
+  'tasks',
+  'cash',
+  'silver',
+]);
+
+export function isDongKinhJsonPatchOps(ops: DongKinhJsonPatchOp[]): boolean {
+  if (!Array.isArray(ops) || ops.length === 0) return false;
+  return ops.some((op) => {
+    if (!op || typeof op.path !== 'string') return false;
+    const firstSeg = op.path.split('/').slice(1)[0] || '';
+    return DONG_KINH_PATCH_ROOT_KEYS.has(foldKey(unescapeJsonPointerSegment(firstSeg)));
+  });
+}
+
 function resolveCanonicalFactionName(rawName: string): string {
   const folded = foldKey(rawName);
   for (const f of DEFAULT_FACTION_LIST) {
@@ -150,7 +212,7 @@ function resolveCanonicalFactionName(rawName: string): string {
       return f.canonical;
     }
   }
-  return cleanStr(rawName, 'Phủ Khai Phong', 64);
+  return cleanStr(rawName, '', 64);
 }
 
 function pickKey(
@@ -175,7 +237,7 @@ function pickKey(
 export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const rec = raw as Record<string, unknown>;
-  const def = createDefaultDongKinhMeta();
+  const empty = createEmptyDongKinhMeta();
 
   const rawTime = pickKey(rec, ['time', 'Thời gian', 'thoiGian', 'thoi_gian']) as
     | Record<string, unknown>
@@ -225,17 +287,17 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
   if (!hasAnyField) return undefined;
 
   const time = {
-    era: cleanStr(pickKey(rawTime, ['era', 'Niên hiệu']), def.time.era, 80),
-    date: cleanStr(pickKey(rawTime, ['date', 'Ngày tháng']), def.time.date, 80),
-    hour: cleanStr(pickKey(rawTime, ['hour', 'Giờ khắc']), def.time.hour, 60),
+    era: cleanStr(pickKey(rawTime, ['era', 'Niên hiệu']), empty.time.era, 80),
+    date: cleanStr(pickKey(rawTime, ['date', 'Ngày tháng']), empty.time.date, 80),
+    hour: cleanStr(pickKey(rawTime, ['hour', 'Giờ khắc']), empty.time.hour, 60),
     weather: cleanStr(
       pickKey(rawTime, ['weather', 'Thời tiết']),
-      def.time.weather,
+      empty.time.weather,
       160,
     ),
     solarTerm: cleanStr(
       pickKey(rawTime, ['solarTerm', 'Tiết khí']),
-      def.time.solarTerm,
+      empty.time.solarTerm,
       120,
     ),
   };
@@ -243,17 +305,17 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
   const affairs = {
     rumor: cleanStr(
       pickKey(rawAffairs, ['rumor', 'Tin đồn']),
-      def.affairs.rumor,
+      empty.affairs.rumor,
       260,
     ),
     market: cleanStr(
       pickKey(rawAffairs, ['market', 'Tình hình thị trường']),
-      def.affairs.market,
+      empty.affairs.market,
       220,
     ),
     curfew: cleanStr(
       pickKey(rawAffairs, ['curfew', 'Lệnh giới nghiêm']),
-      def.affairs.curfew,
+      empty.affairs.curfew,
       220,
     ),
     courtSituation: cleanStr(
@@ -262,7 +324,7 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
         'Tình hình triều chính',
         'Cục diện triều chính',
       ]),
-      def.affairs.courtSituation,
+      empty.affairs.courtSituation,
       240,
     ),
   };
@@ -270,12 +332,12 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
   const travel = {
     location: cleanStr(
       pickKey(rawTravel, ['location', 'Nơi ở', 'Vị trí']),
-      def.travel.location,
+      empty.travel.location,
       180,
     ),
     destination: cleanStr(
       pickKey(rawTravel, ['destination', 'Điểm đến']),
-      def.travel.destination,
+      empty.travel.destination,
       140,
     ),
   };
@@ -285,17 +347,17 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
       pickKey(rawWealth, ['cash', 'Tiền mặt', 'Tiền đồng']),
       0,
       200000,
-      def.wealth.cash,
+      empty.wealth.cash,
     ),
     silver: clampNum(
       pickKey(rawWealth, ['silver', 'Lượng bạc', 'Bạc vụn']),
       0,
       1000,
-      def.wealth.silver,
+      empty.wealth.silver,
     ),
     estate: cleanStr(
       pickKey(rawWealth, ['estate', 'Gia sản']),
-      def.wealth.estate,
+      empty.wealth.estate,
       240,
     ),
   };
@@ -311,14 +373,14 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
         name,
         title: cleanStr(
           pickKey(r, ['title', 'Cách xưng hô', 'Xưng hô']),
-          'Người quen chốn kinh kỳ',
+          '',
           80,
         ),
         affinity: clampNum(
           pickKey(r, ['affinity', 'Thiện cảm', 'Hảo cảm']),
           0,
           100,
-          40,
+          0,
         ),
         recentNote: cleanStr(
           pickKey(r, ['recentNote', 'Tình hình gần đây', 'Gần đây']),
@@ -342,14 +404,14 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
         name,
         title: cleanStr(
           pickKey(r, ['title', 'Cách xưng hô', 'Xưng hô']),
-          'Người quen chốn kinh kỳ',
+          '',
           80,
         ),
         affinity: clampNum(
           pickKey(r, ['affinity', 'Thiện cảm', 'Hảo cảm']),
           0,
           100,
-          40,
+          0,
         ),
         recentNote: cleanStr(
           pickKey(r, ['recentNote', 'Tình hình gần đây', 'Gần đây']),
@@ -361,9 +423,6 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
   }
 
   const repByCanonical = new Map<string, MvuDongKinhReputation>();
-  for (const f of def.reputation) {
-    repByCanonical.set(f.faction, { ...f });
-  }
   if (Array.isArray(rawReputation)) {
     for (const item of rawReputation) {
       if (!item || typeof item !== 'object') continue;
@@ -371,6 +430,7 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
       const rawFaction = cleanStr(pickKey(r, ['faction', 'name', 'Thế lực']), '', 64);
       if (!rawFaction) continue;
       const canonical = resolveCanonicalFactionName(rawFaction);
+      if (!canonical) continue;
       const prev = repByCanonical.get(canonical);
       repByCanonical.set(canonical, {
         faction: canonical,
@@ -378,11 +438,11 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
           pickKey(r, ['fame', 'Danh vọng', 'Uy tín']),
           0,
           100,
-          prev?.fame ?? 10,
+          prev?.fame ?? 0,
         ),
         attitude: cleanStr(
           pickKey(r, ['attitude', 'Thái độ']),
-          prev?.attitude || 'Xưa nay chưa từng qua lại',
+          prev?.attitude || '',
           160,
         ),
         ...(typeof r.delta === 'number' && Number.isFinite(r.delta) && r.delta !== 0
@@ -397,6 +457,7 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
       if (!val || typeof val !== 'object') continue;
       const r = val as Record<string, unknown>;
       const canonical = resolveCanonicalFactionName(rawFaction);
+      if (!canonical) continue;
       const prev = repByCanonical.get(canonical);
       repByCanonical.set(canonical, {
         faction: canonical,
@@ -404,11 +465,11 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
           pickKey(r, ['fame', 'Danh vọng', 'Uy tín']),
           0,
           100,
-          prev?.fame ?? 10,
+          prev?.fame ?? 0,
         ),
         attitude: cleanStr(
           pickKey(r, ['attitude', 'Thái độ']),
-          prev?.attitude || 'Xưa nay chưa từng qua lại',
+          prev?.attitude || '',
           160,
         ),
       });
@@ -442,10 +503,10 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
   const tasks = {
     current: cleanStr(
       pickKey(rawTasks, ['current', 'Việc hiện tại', 'Hiện tại']),
-      def.tasks.current,
+      empty.tasks.current,
       240,
     ),
-    todos: (todos.length > 0 ? todos : rawTasks ? [] : def.tasks.todos).slice(0, 5),
+    todos: todos.slice(0, 5),
   };
 
   return {
@@ -453,7 +514,7 @@ export function sanitizeMvuDongKinhMeta(raw: unknown): MvuDongKinhMeta | undefin
     affairs,
     travel,
     wealth,
-    relations: (relations.length > 0 ? relations : def.relations).slice(0, 12),
+    relations: relations.slice(0, 12),
     reputation: Array.from(repByCanonical.values()),
     tasks,
     ...(typeof rec.cashDelta === 'number' &&
@@ -569,7 +630,7 @@ export function applyDongKinhJsonPatch(
   baseMeta: MvuDongKinhMeta | undefined | null,
   ops: DongKinhJsonPatchOp[],
 ): MvuDongKinhMeta {
-  const defaults = createDefaultDongKinhMeta();
+  const defaults = createEmptyDongKinhMeta();
   let prev: MvuDongKinhMeta;
   try {
     const cloned = baseMeta
@@ -942,7 +1003,7 @@ export function mergeMvuDongKinhMeta(
 }
 
 export function formatDongKinhCurrencyLabel(wealth?: MvuDongKinhMeta['wealth']): string {
-  if (!wealth) return '2.400 văn';
+  if (!wealth) return '';
   const cashText = `${wealth.cash.toLocaleString('vi-VN')} văn`;
   if (wealth.silver > 0) {
     return `${cashText} · ${wealth.silver.toLocaleString('vi-VN')} lượng bạc`;
@@ -973,17 +1034,48 @@ export function syncDongKinhSnapshotFromMeta(
     statusNote: r.recentNote,
   }));
 
+  const objectives = [
+    ...(meta.tasks.current
+      ? [
+          {
+            title: meta.tasks.current,
+            kind: 'Hiện tại',
+            status: 'active' as const,
+            ...(meta.travel.destination && meta.travel.destination !== 'Chưa định'
+              ? { location: meta.travel.destination }
+              : {}),
+          },
+        ]
+      : []),
+    ...meta.tasks.todos.map((t) => ({
+      title: t.title,
+      kind: 'Việc cần làm',
+      status: 'active' as const,
+      progress: t.detail,
+    })),
+  ];
+
+  const rumors = meta.affairs.rumor
+    ? [
+        {
+          title: meta.affairs.rumor,
+          content: [meta.affairs.market, meta.affairs.courtSituation]
+            .filter(Boolean)
+            .join(' · '),
+          source: meta.travel.location ? 'Tin đồn phố phường' : '',
+          status: 'Tin đồn phố phường',
+        },
+      ]
+    : [];
+
   return {
     destiny: {
-      name:
-        mcName?.trim() ||
-        prevSnapshot?.destiny?.name ||
-        'Khách trú cầu Kim Lương',
-      realm: `${meta.time.date} · ${meta.time.hour}`,
+      name: mcName?.trim() || prevSnapshot?.destiny?.name || '',
+      realm: [meta.time.date, meta.time.hour].filter(Boolean).join(' · '),
       title: meta.time.era,
       aptitude: meta.wealth.estate,
       fortune: formatDongKinhCurrencyLabel(meta.wealth),
-      faction: 'Phủ Khai Phong · Biện Kinh',
+      faction: prevSnapshot?.destiny?.faction || '',
       location: meta.travel.location,
       bodyStatus: meta.time.weather,
     },
@@ -995,30 +1087,8 @@ export function syncDongKinhSnapshotFromMeta(
     techniques: prevSnapshot?.techniques || [],
     inventory: prevSnapshot?.inventory || [],
     relations: mappedRelations,
-    objectives: [
-      {
-        title: meta.tasks.current,
-        kind: 'Hiện tại',
-        status: 'active',
-        ...(meta.travel.destination !== 'Chưa định'
-          ? { location: meta.travel.destination }
-          : {}),
-      },
-      ...meta.tasks.todos.map((t) => ({
-        title: t.title,
-        kind: 'Việc cần làm',
-        status: 'active' as const,
-        progress: t.detail,
-      })),
-    ],
-    rumors: [
-      {
-        title: meta.affairs.rumor,
-        content: `${meta.affairs.market} · ${meta.affairs.courtSituation}`,
-        source: 'Phố phường Biện Kinh',
-        status: 'Tin đồn phố phường',
-      },
-    ],
+    objectives,
+    rumors,
     dongKinh: meta,
     ...(prevSnapshot?.portraitImage
       ? { portraitImage: prevSnapshot.portraitImage }

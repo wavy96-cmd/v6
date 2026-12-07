@@ -123,6 +123,7 @@ import type {
   Turn,
   ViewName,
   WorldGenreId,
+  WorldInfo,
   WorldLorebookEntry,
 } from '../types/ark';
 
@@ -339,6 +340,7 @@ import {
   isMediaRef,
   pruneOrphanedMediaBlobs,
 } from './mediaMemoryManager';
+import { filterWorldLorebookForGenre } from './lorebook';
 
 export const STORAGE_KEY = 'ARK_LITE_AI_STUDIO_V1';
 
@@ -1581,7 +1583,7 @@ export const PARALLEL_WORLD_MODULE: PresetModule = {
   group: 'core',
   content: `<parallel_world>
 AI à, cùng lúc chuyện trước mắt đang diễn ra, ở những nơi khác của thế giới vẫn có người đang sống cuộc đời của mình và đưa ra lựa chọn của riêng họ. Sau khi bật mục này, ở cuối sau khi kết thúc content và các phụ trang khác đang bật, xuất riêng một cặp thẻ wave_parallel bọc lấy phân đoạn đồng thời gian, để giao diện hiển thị thành bảng 'Thế giới song song' có thể thu gọn; nó không phải vũ trụ khác, không phải nhánh rẽ dự phòng, cũng không phải dự báo tương lai. Khi xuất thực tế dùng <wave_parallel> và </wave_parallel>, thẻ nằm riêng một dòng, bên trong xuống dòng trực tiếp, không tự sinh HTML, khối mã hay details.
-Chọn nhân vật khác có căn cứ và đáng chú ý, đặt tiêu đề phân đoạn theo mẫu '**Nhân vật｜Địa điểm｜Quan hệ thời gian với lượt này**' để TÁCH RÕ địa điểm và thời điểm với chính văn, rồi viết họ lúc này đang làm gì, tương tác với ai, để lại thay đổi gì. Nhân vật có thể hoàn toàn không xoay quanh User, tránh viết mọi hành động ngoài sân khấu thành nhớ nhung, bàn tán hay tính kế User; TUYỆT ĐỐI KHÔNG kéo User (Main) hay những người đang đi cùng/đứng cạnh User ở cảnh chính sang xuất hiện cạnh NPC trong bảng này, không gộp nhân vật từ cảnh chính sang cảnh song song, và tuyệt đối không bịa chi tiết hay suy nghĩ nhắc tới User nếu NPC trong phân đoạn chưa từng quen biết hoặc không có thông tin về User; không tự phình thêm nhân vật vô liên quan chỉ để đủ bảng, không lặp lại chính văn dưới góc nhìn khác. Khi không có biến chuyển đồng thời đáng triển khai thì bàn giao ngắn gọn trạng thái hiện tại của nhân vật sẵn có, không cố bịa chuyện lớn.
+Chọn nhân vật khác có căn cứ và đáng chú ý, đặt tiêu đề phân đoạn theo mẫu '**Nhân vật｜Địa điểm｜Quan hệ thời gian với lượt này**' để TÁCH RÕ địa điểm và thời điểm với chính văn, rồi viết họ lúc này đang làm gì, tương tác với ai, để lại thay đổi gì. Nhân vật có thể hoàn toàn không xoay quanh User, tránh viết mọi hành động ngoài sân khấu thành nhớ nhung, bàn tán hay tính kế User; TUYỆT ĐỐI KHÔNG kéo User (Main) hay những người đang đi cùng/đứng cạnh User ở cảnh chính sang xuất hiện cạnh NPC trong bảng này, không gộp nhân vật từ cảnh chính sang cảnh song song, và tuyệt đối không bịa chi tiết hay suy nghĩ nhắc tới User nếu NPC trong phân đoạn chưa từng quen biết hoặc không có thông tin về User; không tự phình thêm nhân vật vô liên quan chỉ để đủ bảng, không lặp lại chính văn dưới góc nhìn khác. Khi không có biến chuyển đồng thời đáng triển khai thì cập nhật đúng trạng thái hiện tại của nhân vật sẵn có, không cố bịa chuyện lớn.
 Bảng này dùng tự sự toàn tri, có thể tiết lộ tâm lý thật, bí mật và hành động ở nơi khác của các nhân vật khác, độc lập với góc nhìn đang chọn của chính văn và Hộp đen; quyền hạn này chỉ áp dụng cho riêng bảng này, không đổi luôn chính văn thông thường thành toàn tri. Cho phép viết tâm lý tự nhiên, không cần thẻ wave_mind. Những người biết chuyện vẫn giữ ranh giới riêng, độc giả nhìn thấy không đồng nghĩa với User hay nhân vật khác biết, cũng không thêm mới lời nói việc làm, nội tâm hay quyết định thay User.
 Dùng chung một thế giới, một dòng thời gian và thiết lập sẵn có. Hành động và kết quả thực sự đã diễn trong phân đoạn thuộc về cốt truyện đã xảy ra, các lượt sau phải giữ lại; kế hoạch, suy đoán, lời nói dối và thử nghiệm chưa hoàn tất của nhân vật vẫn giữ nguyên trạng thái riêng, không tự động coi là đã thành. Không nhảy cóc thời gian tại đây để hoàn thành đại sự tương lai, không tùy tiện lật ngược chính văn và sự thật đã định. Mục này không tính vào độ dài chính văn, mặc định thu gọn, khi tắt không xuất thẻ rỗng.
 Giữa khối này với phần xuất trước và sau đều để một dòng trống. Thẻ mở, nội dung bên trong khối và thẻ đóng mỗi thứ nằm riêng một dòng, dùng ký tự xuống dòng thực tế.
@@ -1603,7 +1605,7 @@ Hồ sơ nhân vật chỉ làm căn cứ hậu trường: trong cốt truyện 
 Chi tiết vóc dáng đưa xuống mặt đất bằng lối tả gián tiếp: người có vóc dáng khác nhau thì tư thế ngồi xổm, đứng, ngồi đều khác nhau, tương tác với đồ vật cũng khác nhau — chỗ cao với không tới, chỗ hẹp chen không lọt, sức nặng khi ôm, trọng tâm khi ngồi xuống — đều viết theo hình thể của chính người này, không áp khuôn mẫu cũ kỹ.
 Giấu chi tiết vào đối thoại và thói quen: mượn lời phàn nàn trong đối thoại của nhân vật và những tiểu tiết trong thói quen cơ thể để tả gián tiếp dáng vẻ khớp với hồ sơ, không để lời dẫn báo số thay cô ấy.
 Cũng có thể giao cho ánh mắt và động tác của một nhân vật khác: để chi tiết trong hồ sơ lộ ra qua việc ai đó nhìn thấy gì, đưa thứ gì, đỡ một tay, chứ không để lời dẫn liệt kê thông số.
-Biểu cảm chấm phá vừa đủ, ưu tiên dùng những từ thường ngày như cười, nhíu mày, đỏ mặt, khóc, nghiến răng; không bẻ vụn một biểu cảm thành chuỗi cận cảnh liên tiếp mắt, môi, má, không bù thêm vị trí răng, góc nghiêng hay chuyển động cơ mặt cho động tác đơn giản. Đặt biểu cảm trở lại trong việc nhân vật đang làm: động tác dẫn ra thần sắc, thần sắc ảnh hưởng bước động tác kế tiếp. Ví dụ 'Cô đặt tờ đơn bị trả lại xuống bàn, nhíu mày đọc lại một lượt', không viết thêm một đoạn thay đổi trên khuôn mặt nữa. Biểu cảm không mang lại thông tin hay hành động mới thì có thể lược bỏ.
+Biểu cảm chấm phá vừa đủ, ưu tiên dùng những từ thường ngày như cười, nhíu mày, đỏ mặt, khóc, nghiến răng; không bẻ vụn một biểu cảm thành chuỗi cận cảnh liên tiếp mắt, môi, má, không bù thêm vị trí răng, góc nghiêng hay chuyển động cơ mặt cho động tác đơn giản. Đặt biểu cảm trở lại trong việc nhân vật đang làm: động tác dẫn ra thần sắc, thần sắc ảnh hưởng bước động tác kế tiếp. Ví dụ 'Cô đặt tờ đơn bị trả lại xuống bàn, nhíu mày đọc lại một lượt', không viết thêm một đoạn thay đổi trên khuôn mặt nữa. Biểu cảm luôn gắn với hành động, hơi thở hoặc chuyển biến tâm lý tại chỗ để cảnh diễn liền mạch, không lặp lại máy móc.
 </varied_portrait>
 Đối chiếu miêu tả: so với chính văn gần đây và hồ sơ nhân vật, cắt bỏ chỗ báo lặp thông số cơ thể, dùng lại ý tượng cùng một bộ phận và thói quen động tác; nêu rõ chi tiết vóc dáng lượt này được thể hiện qua tả gián tiếp, lời phàn nàn và thói quen trong đối thoại, hay qua ánh mắt và động tác của người khác; đối chiếu không trích thẳng con số và mã cỡ trong hồ sơ, không chép nguyên hành vi viết sẵn trong hồ sơ; không bịa thói quen mới để đổi kiểu; biểu cảm dùng từ gọn gàng thông dụng, nối với hành động tổng thể, không bẻ vụn chuỗi cơ mặt.`,
 };
@@ -1631,7 +1633,7 @@ QUY TẮC VĂN PHONG ĐỐI THOẠI & LỜI THOẠI (HIỆN ĐẠI & GIỚI GI�
    · Phân hóa cá tính từng nhân vật (CẤM đồng nhất giọng thoại): Mỗi nhân vật có nhịp nói, vốn từ và phản xạ riêng (người lém lỉnh hay bắt trend; người trầm tính ít nói nhưng câu nào gọn sắc ý câu đó; người thẳng tính/chanh sả tinh tế; người mềm mỏng giữ nhịp...). Đọc lời thoại không cần ghi tên vẫn nhận ra ai đang nói.
 
 3. Phân tách lời nói trực tiếp vs. tin nhắn / nhóm chat:
-   · Tin nhắn / Nhóm chat: ngắn gọn, ngắt từng dòng nhanh theo nhịp bấm điện thoại (mỗi ý 1 dòng ngắn), có thể tỉnh lược chủ ngữ khi thân quen, dấu câu tối giản, không viết thành đoạn văn dài.
+   · Tin nhắn / Nhóm chat (CHỈ áp dụng cho phần chữ bên trong tin nhắn điện thoại): ngắt từng dòng nhanh theo nhịp bấm điện thoại (mỗi ý một dòng), có thể tỉnh lược chủ ngữ khi thân quen; phần tự sự không gian, cử chỉ, vi biểu cảm và hội thoại trực tiếp ngoài khung chat vẫn triển khai sâu và đầy đặn nhiều nhịp.
    · Hội thoại trực tiếp / Cắt cảnh: giàu ngữ điệu, nhịp thở, ngập ngừng, đổi tông giọng kèm ánh mắt, cử chỉ và phản ứng vi mô chân thực tại hiện trường.
 
 4. Quy tắc chống sượng / chống cringe:
@@ -1901,7 +1903,7 @@ AI à, cùng một thân thể, vì sao có người viết nhạt nhẽo, có n
 Phân bổ kho từ: nữ giới và các nhân vật giả gái được thiết lập rõ trên thẻ (nam nương, mặc đồ nữ, thể hiện theo lối nữ tính) viết theo bộ từ nồng diễm bên dưới; nam giới thông thường vẫn giữ nguyên mật độ giác quan tương đương, nhưng điểm rơi đổi sang cấu trúc xương và khung người, đường nét vai lưng cánh tay, yết hầu và xương hàm, lòng bàn tay và khớp ngón, mồ hôi và thân nhiệt, giọng nói và hơi thở, sức nặng và cảm giác làm chủ trong động tác — không áp từ vựng nữ giới. Nhân vật giả gái chỉ căn cứ theo thiết lập trên thẻ, không vì anh ta trông thanh tú, giọng dịu dàng hay được yêu thích mà tự động tính vào.
 Góc nhìn và giác quan: nhìn qua đôi mắt của kẻ chiêm ngưỡng và cảm nhận bằng chính cơ thể của người bị chiêm ngưỡng; trước hết viết khí chất tổng thể, rồi mới rơi xuống gương mặt, cổ, vai, eo, mông, đùi, bàn chân cùng từng món áo quần trang sức. Ngoài thị giác, khứu giác (hương cơ thể, mồ hôi và dịch thể), thính giác (âm sắc, tiếng thở dốc và từ tượng thanh va chạm cọ xát), xúc giác (những từ giàu nhục cảm như đầy đặn, đàn hồi mềm mại, trơn mịn, mềm nhũn), vị giác (nụ hôn và dịch thể) cùng vào cuộc; ý tượng cổ điển (gót sen, eo liễu, môi son, cổ tuyết) hòa trộn cùng những từ ngữ nhục cảm thô ráp, đặt nhã và tục cạnh nhau. Bộ từ này chỉ rơi lên nữ giới và nhân vật giả gái; cùng một thân thể nam giới thì viết đường vai căng cứng, sống lưng từng đốt nổi lên dưới làn da, lòng bàn tay nóng rực, tiếng hơi nén xuống nơi cổ họng — không viết những từ như gót sen, eo liễu, cổ tuyết.
 Tôn vinh và phẩm cấp: lúc xuất hiện, bị nhìn ngắm, bị sử dụng thì liên tục nhấn mạnh thân phận của cô ấy (tiểu thư danh giá, quý phu nhân, hoa khôi trường, luật sư, vợ người ta, có thể thêm tiền tố hậu tố), dùng cách người ngoài theo đuổi và suy nghĩ để tôn lên sự hiếm quý; viết nhục thể như thẩm định hàng xa xỉ, gắn thẳng từ phẩm cấp trước bộ phận (bờ mông tuyết cực phẩm, dung nhan tuyệt sắc). Nam giới không tôn vinh kiểu đó: sức nặng của anh ta viết ra từ danh hiệu, chiến tích, những việc từng làm và cách người khác cân đo anh ta, không gắn từ phẩm cấp như tuyệt sắc, cực phẩm, cũng không viết anh ta như món đồ bị định giá.
-Cấu trúc câu và nhịp điệu: các đoạn tả nhục thể dùng định ngữ dài chồng từng lớp lên nhau, một câu đơn có thể vượt trên ba mươi chữ, một đoạn có thể vượt trên hai trăm chữ; đối thoại ngắn gọn, thường bị động tác, tiếng thở dốc hoặc từ tượng thanh ngắt quãng; nữ giới và nhân vật giả gái có thể dùng chuỗi từ tượng thanh kéo cực dài như 'hư ư ư ư', 'hư ư?!', 'ư ồ' làm dâm ngữ, còn nam giới dùng tiếng thở nặng ngắn ngủi, câu chửi khẽ nghiến qua kẽ răng, tiếng rên nghẹn chỉ còn nửa câu — không bê nguyên chuỗi tượng thanh kia.
+Cấu trúc câu và nhịp điệu: các đoạn tả nhục thể dùng định ngữ dài chồng từng lớp lên nhau, một câu đơn có thể vượt trên ba mươi chữ, một đoạn có thể vượt trên hai trăm chữ; đối thoại có nhịp đứt quãng tự nhiên theo động tác, tiếng thở dốc hoặc từ tượng thanh; nữ giới và nhân vật giả gái có thể dùng chuỗi từ tượng thanh kéo cực dài như 'hư ư ư ư', 'hư ư?!', 'ư ồ' làm dâm ngữ, còn nam giới dùng tiếng thở nặng ngắn ngủi, câu chửi khẽ nghiến qua kẽ răng, tiếng rên nghẹn chỉ còn nửa câu — không bê nguyên chuỗi tượng thanh kia.
 Đối thoại: không thêm lời dẫn, tách riêng thành đoạn, bọc bằng 「」; dâm ngữ phải thành câu, có thông tin, đúng thiết lập nhân vật, dù bị làm tới thất thần vẫn phải nói trọn câu; cuối câu dùng từ ngữ khí và thói quen miệng theo thiết lập. Bộ đuôi ~, ……, ——, ?! và ❤️ chỉ thuộc về nữ giới và nhân vật giả gái; nam giới nói chuyện theo đúng tính cách, giáo dưỡng và hoàn cảnh lúc đó của anh ta — lời thô tục, lời sỗ sàng, câu ngắn đứt quãng đều được, nhưng phải là kiểu chính anh ta sẽ nói; không thêm ❤️, cũng không vì đang viết cảnh nồng diễm mà đổi sang kiểu dâm ngữ làm nũng nữ tính hóa.
 Khoái cảm và ranh giới: cảm giác chinh phục là màu nền — sự đoan trang, giữ kẽ, thân phận bị lột trần từng lớp một; nhưng mức độ vẫn do phong cách thân mật đã chọn và ý muốn hiện tại của nhân vật quyết định, văn phong không thay thế quy tắc nội dung. Thứ bị lột trần là lớp đoan trang giữ kẽ của nữ giới và nhân vật giả gái; khi viết tới nam giới, khoái cảm đổi thành sự mất kiểm soát sức lực, vết nứt trong vẻ điềm đạm, khoảnh khắc buộc phải mở miệng — không viết anh ta thành phía bị vén váy. Ngoại hình có viết phóng đãng đến đâu thì hành vi vẫn đi theo nhân vật; khi bật đồng thời với 'Từ ngữ trực diện' thì tên gọi cơ quan lấy theo cách gọi thẳng của mục đó.
 Ví dụ miêu tả (nữ giới, chỉ học mật độ và nhịp điệu, không bê nguyên nhân vật và tình tiết):
@@ -2832,14 +2834,11 @@ export function resolveTargetWorldStyleProfile(
   if (genre === 'ancient') {
     return hasWuxiaCue ? STYLE_PROFILE_BY_KEY.wuxia : STYLE_PROFILE_BY_KEY.ancient;
   }
-
-  if (ctx.explicitLobbySelection) {
-    if (genre === 'slice_of_life' || genre === 'urban') {
-      return STYLE_PROFILE_BY_KEY.modern;
-    }
-    if (genre === 'fantasy' || genre === 'scifi') {
-      return STYLE_PROFILE_BY_KEY.neutral;
-    }
+  if (genre === 'slice_of_life' || genre === 'urban' || genre === 'different_life') {
+    return STYLE_PROFILE_BY_KEY.modern;
+  }
+  if (genre === 'fantasy' || genre === 'scifi') {
+    return STYLE_PROFILE_BY_KEY.neutral;
   }
 
   // 2. Nhận diện từ Lorebook tích hợp & dữ liệu MVU trong các lượt chơi
@@ -2893,10 +2892,16 @@ export function resolveTargetWorldStyleProfile(
   const hasApocalypseMvu = turns.some((t) => Boolean(t?.mvuState?.apocalypse));
   const hasDouluoMvu = turns.some((t) => Boolean(t?.mvuState?.douluo));
 
+  if (
+    hasShowbizLore ||
+    hasShowbizMvu ||
+    hasSubstantialShowbizPhoneData(ctx.showbizPhone)
+  ) {
+    return STYLE_PROFILE_BY_KEY.showbiz;
+  }
   if (hasDongKinhLore || hasDongKinhMvu) return STYLE_PROFILE_BY_KEY.dong_kinh;
   if (hasCourtIntrigueLore || hasCourtMvu) return STYLE_PROFILE_BY_KEY.court_intrigue;
   if (hasHunterJujutsuLore || hasHunterMvu) return STYLE_PROFILE_BY_KEY.hunter_jujutsu;
-  if (hasShowbizLore || hasShowbizMvu) return STYLE_PROFILE_BY_KEY.showbiz;
   if (hasApocalypseLore || hasApocalypseMvu) return STYLE_PROFILE_BY_KEY.apocalypse;
   if (hasEsportsLore || hasEsportsMvu) return STYLE_PROFILE_BY_KEY.esports;
   if (hasHkTriadLore || hasHongKongMvu) return STYLE_PROFILE_BY_KEY.hong_kong;
@@ -3025,9 +3030,145 @@ export function extractWorldStyleContextFromArkState(
   };
 }
 
+const OFF_GENRE_ANCIENT_MODULE_CONTENT_RE =
+  /(?:phủ\s*khai\s*phong|biện\s*kinh|cầu\s*kim\s*lương|năm\s*tuyên\s*hòa|đông\s*kinh\s*mộng\s*hoa\s*lục|cửu\s*âm\s*chân\s*kinh|ngọc\s*giản\s*tu\s*chân|bảng\s*xếp\s*hạng\s*cảnh\s*giới\s*tu\s*tiên)/i;
+
+export function inferWorldGenreFromBackupPayload(
+  root: Record<string, unknown> | null | undefined,
+  turns?: Turn[] | null,
+): WorldGenreId | undefined {
+  if (!root || typeof root !== 'object') return undefined;
+  const worldObj =
+    root.world && typeof root.world === 'object'
+      ? (root.world as Record<string, unknown>)
+      : {};
+  const explicitGenre =
+    typeof worldObj.genre === 'string' ? worldObj.genre.trim().toLowerCase() : '';
+  if (explicitGenre) {
+    return explicitGenre as WorldGenreId;
+  }
+
+  const playerObj =
+    root.player && typeof root.player === 'object'
+      ? (root.player as Record<string, unknown>)
+      : {};
+  const lorebook = Array.isArray(worldObj.lorebook)
+    ? (worldObj.lorebook as WorldLorebookEntry[])
+    : [];
+  const enabledLore = lorebook.filter((e) => e && e.enabled !== false);
+  const turnList = Array.isArray(turns) ? turns : [];
+
+  const textBlob = [
+    String(worldObj.genreLabel || ''),
+    String(worldObj.name || ''),
+    String(worldObj.setting || ''),
+    String(worldObj.rules || ''),
+    String(playerObj.role || ''),
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const hasShowbizSignal =
+    (root.showbizPhone &&
+      typeof root.showbizPhone === 'object' &&
+      hasSubstantialShowbizPhoneData(normalizeShowbizPhoneState(root.showbizPhone))) ||
+    turnList.some((t) => Boolean(t?.mvuState?.showbiz)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('showbiz_builtin_')) ||
+    /\bshowbiz\b|giải\s*trí|idol|ca\s*sĩ|rapper|billboard|coachella|grammy|hollywood|los\s*angeles/i.test(
+      textBlob,
+    );
+  if (hasShowbizSignal) return 'showbiz';
+
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.differentLife)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('builtin_difflife_'))
+  ) {
+    return 'different_life';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.court)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('court_intrigue_builtin_'))
+  ) {
+    return 'court_intrigue';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.dongKinh)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('dong_kinh_builtin_')) ||
+    /đông\s*kinh\s*mộng\s*hoa\s*lục|biện\s*kinh|tuyên\s*hòa/i.test(textBlob)
+  ) {
+    return 'dong_kinh';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.hunter)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('hunter_jujutsu_builtin_'))
+  ) {
+    return 'hunter_jujutsu';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.esports)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('esports_builtin_'))
+  ) {
+    return 'esports';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.hongKong)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('hk_triad_builtin_'))
+  ) {
+    return 'hong_kong';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.pokemon)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('pokemon_builtin_'))
+  ) {
+    return 'pokemon';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.journal)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('op_builtin_'))
+  ) {
+    return 'one_piece';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.apocalypse)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('builtin_apoc_'))
+  ) {
+    return 'apocalypse';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.cyberpunk)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('builtin_cyberpunk_'))
+  ) {
+    return 'scifi';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.douluo)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('douluo_builtin_'))
+  ) {
+    return 'xuanhuan';
+  }
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.xianxia)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('tutien_builtin_')) ||
+    /tu\s*tiên|tiên\s*hiệp|luyện\s*khí|kim\s*đan/i.test(textBlob)
+  ) {
+    return 'xianxia';
+  }
+  if (
+    enabledLore.some((e) => /cuu_?am|nine_?yin/i.test(String(e.id || ''))) ||
+    /cổ\s*trang|kiếm\s*hiệp|võ\s*hiệp|cung\s*đình|giang\s*hồ/i.test(textBlob)
+  ) {
+    return 'ancient';
+  }
+  if (/hiện\s*đại|đô\s*thị|đời\s*thường|công\s*sở/i.test(textBlob)) {
+    return 'urban';
+  }
+  return undefined;
+}
+
 export function applyAutoGenreProseStyleToPreset(
   tawaPreset: TawaPreset | undefined | null,
   ctx: AutoWorldStyleContext,
+  options?: { disableOffGenreCustomModules?: boolean },
 ): {
   preset: TawaPreset;
   changed: boolean;
@@ -3041,9 +3182,40 @@ export function applyAutoGenreProseStyleToPreset(
 
   const worldStyleSet = new Set(WORLD_STYLE_MODULE_IDS);
   const enableSet = new Set(profile.enableIds);
+  const isModernTarget =
+    profile.key === 'showbiz' ||
+    profile.key === 'modern' ||
+    profile.key === 'esports' ||
+    profile.key === 'hunter_jujutsu' ||
+    profile.key === 'hong_kong' ||
+    profile.key === 'apocalypse' ||
+    profile.key === 'pokemon';
   let changed = false;
 
   const nextModules = basePreset.modules.map((mod) => {
+    if (mod.id === CULTIVATION_HIERARCHY_RANKING_MODULE_ID && profile.key !== 'xianxia') {
+      if (mod.enabled !== false) {
+        changed = true;
+        return { ...mod, enabled: false };
+      }
+      return mod;
+    }
+    if (mod.id === WUXIA_NINE_YIN_GM_MODULE_ID && profile.key !== 'wuxia') {
+      if (mod.enabled !== false) {
+        changed = true;
+        return { ...mod, enabled: false };
+      }
+      return mod;
+    }
+    if (
+      options?.disableOffGenreCustomModules &&
+      isModernTarget &&
+      mod.enabled !== false &&
+      OFF_GENRE_ANCIENT_MODULE_CONTENT_RE.test(`${mod.name || ''} ${mod.content || ''}`)
+    ) {
+      changed = true;
+      return { ...mod, enabled: false };
+    }
     if (!worldStyleSet.has(mod.id)) {
       return mod;
     }
@@ -3463,6 +3635,21 @@ export function hydrateArkStateFromPayload(
     if (parsed.world && typeof parsed.world === 'object') {
       base.world = { ...base.world, ...(parsed.world as Record<string, unknown>) };
     }
+    const inferredHydratedGenre =
+      base.world.genre ||
+      inferWorldGenreFromBackupPayload(
+        parsed,
+        Array.isArray(parsed.turns) ? (parsed.turns as Turn[]) : [],
+      );
+    if (inferredHydratedGenre && !base.world.genre) {
+      base.world.genre = inferredHydratedGenre;
+    }
+    if (Array.isArray(base.world.lorebook)) {
+      base.world.lorebook = filterWorldLorebookForGenre(
+        base.world.lorebook,
+        inferredHydratedGenre,
+      );
+    }
     if (parsed.config && typeof parsed.config === 'object') {
       const parsedConfig = parsed.config as Record<string, unknown>;
       const sanitizeNodeMapping = (rawMap: unknown): ComfyUiNodeMapping => {
@@ -3815,16 +4002,51 @@ export function hydrateArkStateFromPayload(
     if (Array.isArray(parsed.slots)) {
       base.slots = parsed.slots.map((slot: Record<string, unknown>) => {
         if (!slot || typeof slot !== 'object') return slot;
+        const slotWorld =
+          slot.world && typeof slot.world === 'object'
+            ? (slot.world as Partial<WorldInfo>)
+            : undefined;
+        const slotGenre =
+          slotWorld?.genre ||
+          inferWorldGenreFromBackupPayload(
+            slot,
+            Array.isArray(slot.turns) ? (slot.turns as Turn[]) : [],
+          );
+        const sanitizedSlotWorld = slotWorld
+          ? {
+              ...slotWorld,
+              ...(slotGenre && !slotWorld.genre ? { genre: slotGenre } : {}),
+              ...(Array.isArray(slotWorld.lorebook)
+                ? {
+                    lorebook: filterWorldLorebookForGenre(
+                      slotWorld.lorebook,
+                      slotGenre,
+                    ),
+                  }
+                : {}),
+            }
+          : undefined;
+        const normalizedSlotPreset =
+          slot.tawaPreset && typeof slot.tawaPreset === 'object'
+            ? applyAutoGenreProseStyleToPreset(
+                normalizeTawaPreset(slot.tawaPreset),
+                {
+                  genre: slotGenre,
+                  genreLabel: slotWorld?.genreLabel,
+                  worldName: slotWorld?.name,
+                  setting: slotWorld?.setting,
+                  rules: slotWorld?.rules,
+                  openingScenario: slotWorld?.openingScenario,
+                  lorebook: sanitizedSlotWorld?.lorebook,
+                  turns: Array.isArray(slot.turns) ? (slot.turns as Turn[]) : [],
+                },
+                { disableOffGenreCustomModules: true },
+              ).preset
+            : undefined;
         return {
           ...slot,
-          ...(slot.tawaPreset && typeof slot.tawaPreset === 'object'
-            ? {
-                tawaPreset: normalizeTawaPreset(
-                  slot.tawaPreset,
-                  base.tawaPreset,
-                ),
-              }
-            : {}),
+          ...(sanitizedSlotWorld ? { world: sanitizedSlotWorld } : {}),
+          ...(normalizedSlotPreset ? { tawaPreset: normalizedSlotPreset } : {}),
           ...(slot.memory ? { memory: normalizeMemoryConfig(slot.memory) } : {}),
           ...(slot.portraitBank
             ? { portraitBank: normalizePortraitBank(slot.portraitBank) }
@@ -4058,6 +4280,14 @@ export function hydrateArkStateFromPayload(
       };
     }
     base.companionMemories = cleanedMemMap;
+  }
+  const hydratedStyleSync = applyAutoGenreProseStyleToPreset(
+    base.tawaPreset,
+    extractWorldStyleContextFromArkState(base),
+    { disableOffGenreCustomModules: true },
+  );
+  if (hydratedStyleSync.changed) {
+    base.tawaPreset = hydratedStyleSync.preset;
   }
   return { state: base, savedAt, reason, restoredChatView };
 }

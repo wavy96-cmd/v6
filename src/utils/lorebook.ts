@@ -1,4 +1,4 @@
-import type { Turn, WorldLorebookEntry } from '../types/ark';
+import type { Turn, WorldGenreId, WorldLorebookEntry } from '../types/ark';
 
 export interface ParsedLorebookImportResult {
   ok: boolean;
@@ -603,4 +603,92 @@ export function buildLorebookWorldSetupBlock(
     includedCount,
   };
 }
+
+const GENRE_BUILTIN_ID_PREFIXES: Partial<Record<WorldGenreId, readonly string[]>> = {
+  one_piece: ['op_builtin_'],
+  xianxia: ['tutien_builtin_'],
+  pokemon: ['pokemon_builtin_'],
+  hong_kong: ['hk_triad_builtin_'],
+  esports: ['esports_builtin_'],
+  court_intrigue: ['court_intrigue_builtin_'],
+  dong_kinh: ['dong_kinh_builtin_'],
+  hunter_jujutsu: ['hunter_jujutsu_builtin_'],
+  showbiz: ['showbiz_builtin_'],
+  apocalypse: ['builtin_apoc_'],
+  xuanhuan: ['douluo_builtin_'],
+  different_life: ['builtin_difflife_'],
+  scifi: ['builtin_cyberpunk_'],
+};
+
+const ALL_BUILTIN_PREFIXES_WITH_GENRE: Array<{
+  genre: WorldGenreId;
+  prefix: string;
+}> = Object.entries(GENRE_BUILTIN_ID_PREFIXES).flatMap(([g, prefixes]) =>
+  (prefixes || []).map((prefix) => ({
+    genre: g as WorldGenreId,
+    prefix,
+  })),
+);
+
+const MODERN_GENRE_IDS = new Set<string>([
+  'showbiz',
+  'slice_of_life',
+  'urban',
+  'different_life',
+  'esports',
+  'scifi',
+  'hong_kong',
+  'hunter_jujutsu',
+  'apocalypse',
+  'pokemon',
+]);
+
+const HISTORICAL_LORE_LEAK_RE =
+  /(?:phủ\s*khai\s*phong|cầu\s*kim\s*lương|biện\s*kinh|năm\s*tuyên\s*hòa|đông\s*kinh\s*mộng\s*hoa\s*lục|chợ\s*đêm\s*châu\s*kiều|chùa\s*đại\s*tương\s*quốc|cửu\s*âm\s*chân\s*kinh|ngọc\s*giản\s*tu\s*chân)/i;
+
+/**
+ * Strictly filters World Lorebook entries so only entries compatible with `genre` survive:
+ * - Removes built-in lorebook entries belonging to any OTHER genre.
+ * - Never auto-enables or injects unrelated built-in lorebooks.
+ * - For modern genres, removes historical/cultivation entries leaked from ancient saves.
+ */
+export function filterWorldLorebookForGenre(
+  entries?: WorldLorebookEntry[] | null,
+  genre?: WorldGenreId | string | null,
+): WorldLorebookEntry[] {
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+  const normalizedGenre = String(genre || '').trim().toLowerCase() as WorldGenreId | '';
+  const isModern = Boolean(normalizedGenre && MODERN_GENRE_IDS.has(normalizedGenre));
+
+  return entries.filter((entry) => {
+    if (!entry || typeof entry !== 'object') return false;
+    const id = String(entry.id || '').trim();
+    const idLower = id.toLowerCase();
+
+    for (const spec of ALL_BUILTIN_PREFIXES_WITH_GENRE) {
+      if (idLower.startsWith(spec.prefix)) {
+        if (!normalizedGenre || spec.genre !== normalizedGenre) {
+          return false;
+        }
+      }
+    }
+
+    if (
+      (/cuu_?am|nine_?yin/i.test(idLower) || /bát\s*mạch|võ\s*lâm/i.test(idLower)) &&
+      normalizedGenre !== 'ancient'
+    ) {
+      return false;
+    }
+
+    if (isModern) {
+      const combined = `${entry.name || ''} ${(entry.keywords || []).join(' ')} ${entry.content || ''}`;
+      if (HISTORICAL_LORE_LEAK_RE.test(combined)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
+
 

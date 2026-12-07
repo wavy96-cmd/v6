@@ -250,10 +250,10 @@ export function sanitizeMvuCourtMeta(
 
   return {
     track,
-    rankTitle: rankTitle || (track === 'Hậu Cung' ? 'Tân Tấn Tài Nhân' : track === 'Quan Trường' ? 'Hàn Lâm Biên Tu' : 'Thứ Nữ Phủ Quốc Công'),
+    rankTitle: rankTitle || '',
     ...(rankGrade ? { rankGrade } : {}),
     ...(residence ? { residence } : {}),
-    patron: patron || 'Tự lực mưu sinh · Chưa có thế lực lớn hậu thuẫn',
+    patron: patron || '',
     prestige,
     prestigeLabel,
     prestigeMetricName,
