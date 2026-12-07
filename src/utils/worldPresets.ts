@@ -1495,6 +1495,65 @@ export const WORLD_GENRE_PRESETS: WorldGenrePreset[] = [
         '23:15 ngày 17/11/2099 tại Tầng Phố Neon Tân Cửu Long. Mưa axit rơi rào rào lên mái che nhựa đục của quán mì tổng hợp bên cầu vượt số 4, nhuộm loang ánh biển hiệu 3D của Aether Corp và Kurosawa Heavy trên mặt đường ngập nước dầu. Ngay lúc tiếng còi phi thuyền tuần tra quét qua phía trên, giao diện Neural-Link trong tầm nhìn của bạn lóe sáng một đường truyền mã hóa cấp độ 3 — giọng khàn lạnh của Fixer Lão Quạ vang trực tiếp trong ốc tai: "Còn thức không? Có một gói hàng BioSyn bị rớt khỏi tuyến vận chuyển ở ga hàng hóa Tầng Cống Ngầm. Sáu nghìn Credits tươi, nhưng đám đội dọn dẹp tập đoàn chỉ mất hai mươi phút nữa để khóa hiện trường."',
     },
   },
+  {
+    id: 'webnovel',
+    label: 'Theo Đuổi Ước Mơ Tại Khởi Điểm (Văn Học Mạng)',
+    shortDesc:
+      'Mô phỏng sự nghiệp tác giả văn học mạng Trung Quốc — sáng tác tiểu thuyết, đàm phán biên tập viên Mật Ong, theo dõi số liệu hậu đài Khởi Điểm / Tấn Giang / Phiên Xoay, nhận nhuận bút & vươn tới Bạch Kim Đại Thần.',
+    usesEraLabel: true,
+    timeHint:
+      'Mốc thời gian hiện đại tại Trung Quốc (mặc định 2024-09-01 20:00 — tự động đồng bộ lịch ra mắt các nền tảng Khởi Điểm, Tấn Giang, Phiên Xoay, Thất Miêu)',
+    defaultClock: {
+      year: 2024,
+      month: 9,
+      day: 1,
+      hour: 20,
+      minute: 0,
+      eraLabel: 'Kỷ nguyên Văn Học Mạng 2024 · Mùa thu gõ chữ',
+    },
+    defaultDramaLevel: 'balanced',
+    placeholders: {
+      worldName: 'VD: Theo Đuổi Ước Mơ Tại Khởi Điểm · Hành Trình Bạch Kim',
+      setting:
+        'VD: Thực tại Trung Quốc đương đại — căn phòng trọ nhỏ bên ánh đèn bàn, hậu đài tác giả Khởi Điểm Trung Văn Võng, nhóm WeChat với biên tập viên Mật Ong, diễn đàn Long Không và những đêm thức trắng chạy chữ kiếm tiền toàn cần...',
+      rules:
+        'VD: Kiến trúc Ba Trạng Thái (Tầng Hiện Thực tối đa 5 câu ngôi thứ 3 · Tầng Tiểu Thuyết là chính văn của tác phẩm đang viết · Trạng Thái Thảo Luận cùng trợ lý Bánh Rán/Thang Viên); tuân thủ công thức chia nhuận bút thực tế, giai đoạn khởi động lạnh 50.000 chữ và đồng bộ Hồ Sơ Tác Giả & Sáng Tác HUD cuối mỗi lượt.',
+      atmosphere:
+        'VD: Chân thực, hóm hỉnh xen lẫn nhiệt huyết gõ chữ, áp lực số liệu truy độc / đặt mua và niềm vui khi thấy độc giả tranh luận trên Long Không',
+      eraLabel: 'VD: Năm 2024 · Giai đoạn Khởi Động Lạnh 5 Vạn Chữ',
+      mcRole: 'VD: Tác giả tân binh 18 tuổi / Tay bút bán thời gian tại Khởi Điểm',
+      mcDesc:
+        'VD: Tác giả trẻ 18 tuổi, gầy gò nhưng ánh mắt rực lửa, ngồi trước chiếc laptop cũ với ly cà phê hòa tan và bản đại cương mới tinh.',
+      openingScenario:
+        'VD: 20:00 tối Chủ nhật ngày 01/09/2024, tiếng quạt tản nhiệt laptop rì rầm bên khung cửa sổ. Bạn vừa hoàn tất phần thiết lập đại cương cho cuốn sách mới, khung chat trợ lý viết lách và thông báo hậu đài tác giả đang nhấp nháy chờ chương mở màn đầu tiên...',
+    },
+    quickIdeas: [
+      'Tân binh 18 tuổi mở sách Huyền Huyễn đầu tay trên Khởi Điểm Trung Văn Võng',
+      'Tác giả nữ tần viết Cổ Ngôn Quyền Mưu trên Tấn Giang Văn Học Thành',
+      'Tay bút chuyển sang viết Sảng Văn Đô Thị miễn phí trên Phiên Xoay Tiểu Thuyết',
+    ],
+    starterTemplate: {
+      worldName: 'Theo Đuổi Ước Mơ Tại Khởi Điểm · Đêm Gõ Chữ Đầu Tiên',
+      setting:
+        'Trung Quốc đương đại — nơi hàng triệu con chữ mỗi ngày định đoạt giấc mơ Bạch Kim Đại Thần hoặc cái kết "thái giám" đứt gánh giữa đường. Trong căn phòng thuê nhỏ gọn với bàn phím cơ gõ lạch cạch, tác giả trẻ bước vào cuộc đua khốc liệt của ngành văn học mạng: từ 50.000 chữ khởi động lạnh, những lần nín thở chờ đánh giá S/A/B/C/D từ biên tập viên Mật Ong, cuộc chiến giữ nhịp 4.000 chữ mỗi ngày để nhận tiền toàn cần, đến khoảnh khắc sách lên VIP và khuấy đảo diễn đàn Long Không.',
+      rules:
+        'Vận hành nghiêm ngặt theo Kiến Trúc Ba Trạng Thái: Tầng Hiện Thực (tác giả ngoài đời, tối đa 5 câu/lượt chuyển cảnh, ngôi thứ 3), Tầng Tiểu Thuyết (chính văn tác phẩm đang viết, tác giả không tự xuyên vào), và Trạng Thái Thảo Luận (trao đổi với trợ lý Bánh Rán hoặc Thang Viên). Tiền nhuận bút tuân thủ độ trễ kết toán và khung doanh thu thực tế; mọi tin nhắn WeChat, hậu đài, diễn đàn hiển thị qua <fate_ui>.',
+      atmosphere:
+        'Chân thực đời sống tác giả mạng, hài hước duyên dáng cùng biên tập viên Mật Ong, căng thẳng trước số liệu truy độc và bùng nổ cảm xúc khi viết cao trào tiểu thuyết.',
+      dramaLevel: 'balanced',
+      mc: {
+        name: 'Lâm Mặc',
+        pronoun: 'Tôi',
+        role: 'Tác giả tân binh · Khởi Điểm Trung Văn Võng',
+        description:
+          '18 tuổi, mặc áo hoodie xám bạc màu, ngón tay quen nhịp gõ phím nhanh, ánh mắt vừa có chút ngây thơ của tân binh vừa ấp ủ tham vọng viết nên một bộ đại trường thiên vạn người theo dõi.',
+        absentAtStart: false,
+      },
+      npcs: [],
+      openingScenario:
+        '20:00 tối Chủ nhật ngày 01 tháng 09 năm 2024. Ánh sáng màn hình laptop hắt lên bàn gỗ nhỏ phủ đầy giấy nháp ghi chú cảnh giới và tuyến nhân vật. Trên hậu đài tác giả Khởi Điểm Trung Văn Võng, cuốn sách đầu tay vừa được tạo khung hồ sơ, đồng hồ đếm ngược 50.000 chữ khởi động lạnh đã bắt đầu, còn góc dưới màn hình vừa bật lên cửa sổ trò chuyện của trợ lý viết lách AI.',
+    },
+  },
 ];
 
 export function getWorldGenrePreset(id: WorldGenreId): WorldGenrePreset {

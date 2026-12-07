@@ -57,6 +57,10 @@ import { mergeWithHunterJujutsuBuiltInLorebook } from '../data/hunterJujutsuBuil
 import { mergeWithShowbizBuiltInLorebook } from '../data/showbizBuiltInLorebook';
 import { mergeWithFootballBuiltInLorebook } from '../data/footballBuiltInLorebook';
 import {
+  buildWebnovelProfilePromptBlock,
+  mergeWithWebnovelBuiltInLorebook,
+} from '../data/webnovelBuiltInLorebook';
+import {
   buildApocalypseProfilePromptBlock,
   buildApocalypseSubModePromptBlock,
   mergeWithApocalypseBuiltInLorebook,
@@ -2140,9 +2144,14 @@ export function buildMessagesPayload(
                               ? mergeWithCyberpunkBuiltInLorebook(rawWorldLorebookEntries)
                               : state.world?.genre === 'football'
                                 ? mergeWithFootballBuiltInLorebook(rawWorldLorebookEntries)
-                                : rawWorldLorebookEntries.length > 0
-                                  ? rawWorldLorebookEntries
-                                  : undefined;
+                                : state.world?.genre === 'webnovel'
+                                  ? mergeWithWebnovelBuiltInLorebook(
+                                      rawWorldLorebookEntries,
+                                      state.world.webnovelProfile,
+                                    )
+                                  : rawWorldLorebookEntries.length > 0
+                                    ? rawWorldLorebookEntries
+                                    : undefined;
   if (state.world?.genre === 'pokemon' && state.world.pokemonStarter) {
     const ps = state.world.pokemonStarter;
     const starterLevel = clampPokemonLevel(ps.starterLevel, 5);
@@ -2209,6 +2218,14 @@ export function buildMessagesPayload(
       role: 'system',
       content: buildDouluoEraPromptBlock(state.world.douluoEra),
     });
+  }
+  if (state.world?.genre === 'webnovel') {
+    const wnBlock = buildWebnovelProfilePromptBlock(
+      state.world.webnovelProfile,
+    );
+    if (wnBlock) {
+      msgs.push({ role: 'system', content: wnBlock });
+    }
   }
   if (Array.isArray(worldLorebookEntries) && worldLorebookEntries.length > 0) {
     const curTurnForLore = state.turns[turnIndex];
@@ -3424,6 +3441,7 @@ export function buildMessagesPayload(
         differentLifeProfile: state.world?.differentLifeProfile,
         cyberpunkProfile: state.world?.cyberpunkProfile,
         douluoEra: state.world?.douluoEra,
+        webnovelProfile: state.world?.webnovelProfile,
       }),
     });
   }
@@ -3991,7 +4009,12 @@ function buildContinueFragmentMessages(
       : []),
     ...(mvuEligibility.eligible && mvuEligibility.flavor === 'football'
       ? [
-          '5. Khi kết thúc lượt EA SPORTS FC 26: BẮT BUỘC xuất đủ 13 dòng bảng trạng thái `⚽ [EA FC 26 · PLAYER CAREER HUD]` dạng văn bản thuần từng dòng (đủ cả 3 dòng cuối ❤️ Tình cảm / Hẹn hò, 🏠 Gia đình & Hậu phương, 🤝 Quan hệ nổi bật; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown hay ```) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
+          '5. Khi kết thúc lượt EA SPORTS FC 26: BẮT BUỘC xuất đủ 14 dòng bảng trạng thái `⚽ [EA FC 26 · PLAYER CAREER HUD]` dạng văn bản thuần từng dòng (đủ dòng 🏦 Số dư tài khoản & 💎 Tài sản và 3 dòng cuối ❤️ Tình cảm / Hẹn hò, 🏠 Gia đình & Hậu phương, 🤝 Quan hệ nổi bật; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown hay ```) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
+        ]
+      : []),
+    ...(mvuEligibility.eligible && mvuEligibility.flavor === 'webnovel'
+      ? [
+          '5. Khi kết thúc lượt Theo Đuổi Ước Mơ Tại Khởi Điểm: BẮT BUỘC xuất đủ 16 dòng bảng trạng thái `✍️ [KHỞI ĐIỂM · HỒ SƠ TÁC GIẢ & SÁNG TÁC HUD]` dạng văn bản thuần từng dòng (đủ dòng 🏦 Số dư khả dụng & 💎 Tài sản và dòng ❤️ Quan hệ & Hẹn hò; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown, ```text hay ```) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
         ]
       : []),
     ...(isShowbizWorldForLyricPacing(state, mvuEligibility) ||
@@ -20579,6 +20602,7 @@ const VALID_WORLD_GENRES = new Set<WorldGenreId>([
   'fantasy',
   'scifi',
   'football',
+  'webnovel',
 ]);
 
 const VALID_DRAMA_LEVELS = new Set<DramaLevel>(['chill', 'balanced', 'intense']);
@@ -20640,7 +20664,9 @@ export async function generateWorldSetupWithAi(options: {
                         ? mergeWithCyberpunkBuiltInLorebook(filteredSetupLorebook)
                         : preferredGenre === 'football'
                           ? mergeWithFootballBuiltInLorebook(filteredSetupLorebook)
-                          : filteredSetupLorebook;
+                          : preferredGenre === 'webnovel'
+                            ? mergeWithWebnovelBuiltInLorebook(filteredSetupLorebook)
+                            : filteredSetupLorebook;
   const lorebookPayload = buildLorebookWorldSetupBlock(effectiveSetupLorebook);
   const hasLorebook = lorebookPayload.includedCount > 0;
   const rawCleanIdea = (idea || '').trim().slice(0, WORLD_SETUP_IDEA_MAX_CHARS);
@@ -20690,6 +20716,8 @@ export async function generateWorldSetupWithAi(options: {
       'Khoa Học Viễn Tưởng · Cyberpunk 2099 — Siêu đô thị thẳng đứng Tân Cửu Long (Tầng Mây / Tầng Phố Neon / Tầng Cống Ngầm), cấy ghép Cyberware, hack mạng Netrunning, hợp đồng Fixer, 5 Đại Tập Đoàn (Aether Corp, BioSyn, Kurosawa Heavy, Nexus Net, OmniBank) và ngưỡng Loạn Thần Cyber (scifi)',
     football:
       'EA SPORTS FC 26: World Football & Showbiz Career — sự nghiệp cầu thủ bóng đá chuyên nghiệp 2026 tại Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League, World Cup 2026 & ĐTQG; dùng 100% cầu thủ/HLV/agent/nhà báo đời thật, OVR/POT, 6 chỉ số FC 26, PlayStyles+, FC IQ Roles, Hype & Showbiz thượng lưu (football)',
+    webnovel:
+      'Theo Đuổi Ước Mơ Tại Khởi Điểm 1.3 (Văn Học Mạng) — mô phỏng sự nghiệp tác giả tiểu thuyết mạng tại Trung Quốc (Khởi Điểm, Tấn Giang, Phiên Xoay, Phi Lư, Túng Hoành, Thất Miêu): hai tầng Hiện Thực & Truyện Đang Viết, nhuận bút CNY (¥), hệ thống ký hợp đồng, đề cử Tam Giang/VIP, biên tập viên Mật Ong, trợ lý Bánh Rán/Thang Viên & cộng đồng độc giả (webnovel)',
   };
 
   const isDetailedPrompt = cleanIdea.length >= 260 || hasLorebook;
@@ -20747,7 +20775,7 @@ export async function generateWorldSetupWithAi(options: {
     '\nHãy trả về JSON đúng cấu trúc sau:\n' +
     '{\n' +
     '  "worldName": "Tên thế giới / phiên chơi gợi cảm hứng, bám sát tên gọi trong thiết lập & Lorebook nếu có",\n' +
-    '  "genre": "different_life | slice_of_life | showbiz | football | hong_kong | esports | hunter_jujutsu | court_intrigue | dong_kinh | ancient | xianxia | xuanhuan | one_piece | pokemon | apocalypse | urban | fantasy | scifi",\n' +
+    '  "genre": "different_life | slice_of_life | showbiz | football | webnovel | hong_kong | esports | hunter_jujutsu | court_intrigue | dong_kinh | ancient | xianxia | xuanhuan | one_piece | pokemon | apocalypse | urban | fantasy | scifi",\n' +
     `  "setting": "${settingGuidance}",\n` +
     `  "rules": "${rulesGuidance}",\n` +
     '  "atmosphere": "Không khí, ánh sáng và tông màu chủ đạo (1-3 câu giàu sắc thái)",\n' +
@@ -20873,6 +20901,7 @@ export async function generateWorldSetupWithAi(options: {
       fantasy: 1482,
       scifi: 2099,
       football: 2026,
+      webnovel: 2024,
     };
     const defaultYear = defaultYearByGenre[genre] ?? 2025;
     const year = clampInt(clk.year, 1, 9999, defaultYear);

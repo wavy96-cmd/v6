@@ -389,6 +389,8 @@ const BUILTIN_STATIC_IDS = new Set([
   'm_style_one_piece',
   'm_style_hong_kong',
   'm_style_esports',
+  'm_style_football',
+  'm_style_webnovel',
   'm_style_hunter_jujutsu',
   'm_style_court_intrigue',
   'm_style_modern',

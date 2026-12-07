@@ -38,6 +38,38 @@ export function formatFootballWageEurK(wageK: number): string {
   return `€${n.toLocaleString('en-US')}K/tuần`;
 }
 
+export function formatFootballCashEur(eur: number): string {
+  const n = Number.isFinite(eur) ? Math.max(0, Math.round(eur)) : 0;
+  return `€${n.toLocaleString('en-US')}`;
+}
+
+function parseMoneyEur(val: unknown, fallback = 0): number {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return Math.max(0, Math.round(val));
+  }
+  const raw = String(val ?? '').trim();
+  if (!raw) return Math.max(0, Math.round(fallback));
+  const scaled = raw.match(/([\d.,]+)\s*([BMK])\b/i);
+  if (scaled?.[1]) {
+    const num = Number(scaled[1].replace(/,/g, '.'));
+    if (Number.isFinite(num)) {
+      const unit = scaled[2].toUpperCase();
+      const mult = unit === 'B' ? 1_000_000_000 : unit === 'M' ? 1_000_000 : 1_000;
+      return Math.max(0, Math.round(num * mult));
+    }
+  }
+  const clean = raw.replace(/[€EUR\s_]/gi, '');
+  const grouped = clean.match(/^\d{1,3}(?:[.,]\d{3})+$/);
+  if (grouped) {
+    const n = Number(clean.replace(/[.,]/g, ''));
+    if (Number.isFinite(n)) return Math.max(0, Math.round(n));
+  }
+  const digits = clean.replace(/[^\d]/g, '');
+  if (!digits) return Math.max(0, Math.round(fallback));
+  const n = Number(digits);
+  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : Math.max(0, Math.round(fallback));
+}
+
 export function createDefaultFootballMeta(
   overrides?: Partial<MvuFootballMeta>,
 ): MvuFootballMeta {
@@ -83,6 +115,11 @@ export function createDefaultFootballMeta(
     squadRoleStatus: overrides?.squadRoleStatus || 'Xoay tua / Dự bị chiến lược',
     marketValueEurM: clampFloat(overrides?.marketValueEurM, 0.1, 500, 12, 1),
     weeklyWageEurK: clampInt(overrides?.weeklyWageEurK, 1, 5000, 35),
+    cashBalance: clampInt(overrides?.cashBalance, 0, 2_000_000_000, 45000),
+    assets:
+      overrides?.assets ||
+      overrides?.residenceAndAssets ||
+      'Căn hộ tiêu chuẩn gần trung tâm huấn luyện CLB',
     seasonStats: baseSeason,
     romanticStatus: overrides?.romanticStatus || 'Độc thân',
     romanticPartner: overrides?.romanticPartner || '',
@@ -90,7 +127,9 @@ export function createDefaultFootballMeta(
     familyBackground:
       overrides?.familyBackground || 'Gia đình luôn ủng hộ từ quê nhà',
     residenceAndAssets:
-      overrides?.residenceAndAssets || 'Căn hộ tiêu chuẩn gần trung tâm huấn luyện CLB',
+      overrides?.residenceAndAssets ||
+      overrides?.assets ||
+      'Căn hộ tiêu chuẩn gần trung tâm huấn luyện CLB',
     featuredRelationships: Array.isArray(overrides?.featuredRelationships)
       ? overrides.featuredRelationships
       : [],
@@ -183,6 +222,15 @@ export function sanitizeMvuFootballMeta(
     squadRoleStatus: safeText(obj.squadRoleStatus, base.squadRoleStatus, 80),
     marketValueEurM: clampFloat(obj.marketValueEurM, 0.1, 500, base.marketValueEurM, 1),
     weeklyWageEurK: clampInt(obj.weeklyWageEurK, 1, 5000, base.weeklyWageEurK),
+    cashBalance: parseMoneyEur(
+      obj.cashBalance ?? obj.bankBalance,
+      base.cashBalance ?? 45000,
+    ),
+    assets: safeText(
+      obj.assets ?? obj.residenceAndAssets,
+      base.assets || base.residenceAndAssets,
+      240,
+    ),
     seasonStats: {
       matches: clampInt(rawSeason.matches ?? obj.matches, 0, 500, base.seasonStats.matches),
       goals: clampInt(rawSeason.goals ?? obj.goals, 0, 500, base.seasonStats.goals),
@@ -198,7 +246,11 @@ export function sanitizeMvuFootballMeta(
       base.romanticIntimacyPct,
     ),
     familyBackground: safeText(obj.familyBackground, base.familyBackground, 180),
-    residenceAndAssets: safeText(obj.residenceAndAssets, base.residenceAndAssets, 180),
+    residenceAndAssets: safeText(
+      obj.residenceAndAssets ?? obj.assets,
+      base.residenceAndAssets,
+      180,
+    ),
     featuredRelationships:
       relationships.length > 0 ? relationships : base.featuredRelationships,
     ...(safeText(obj.headline, '', 180) ? { headline: safeText(obj.headline, '', 180) } : {}),
@@ -224,6 +276,17 @@ export function mergeMvuFootballMeta(
   return {
     ...prev,
     ...incoming,
+    cashBalance:
+      typeof incoming.cashBalance === 'number' &&
+      Number.isFinite(incoming.cashBalance)
+        ? incoming.cashBalance
+        : prev.cashBalance ?? 45000,
+    assets:
+      incoming.assets ||
+      prev.assets ||
+      incoming.residenceAndAssets ||
+      prev.residenceAndAssets ||
+      'Căn hộ tiêu chuẩn gần trung tâm huấn luyện CLB',
     stats: {
       ...prev.stats,
       ...incoming.stats,
@@ -290,7 +353,7 @@ function parseFeaturedRelationshipsLine(rawChunk: string): MvuFootballRelationsh
 }
 
 /**
- * Parses the exact 13-line `⚽ [EA FC 26 · PLAYER CAREER HUD]` markdown block
+ * Parses the exact 14-line `⚽ [EA FC 26 · PLAYER CAREER HUD]` markdown block
  * (whether inside fenced ``` blocks or raw lines) so UI/MVU stays 100% in sync.
  */
 export function parseFootballCareerHudFromText(
@@ -447,6 +510,22 @@ export function parseFootballCareerHudFromText(
       continue;
     }
 
+    if (/Số\s*dư\s*tài\s*khoản|💎\s*Tài\s*sản\s*:/i.test(line)) {
+      const cashMatch = line.match(/Số\s*dư\s*tài\s*khoản\s*:\s*([^|\n]+)/i);
+      if (cashMatch?.[1]?.trim()) {
+        patch.cashBalance = parseMoneyEur(
+          cashMatch[1],
+          prev?.cashBalance ?? 45000,
+        );
+      }
+      const assetsMatch = line.match(/Tài\s*sản\s*:\s*(.+)$/i);
+      if (assetsMatch?.[1]?.trim()) {
+        patch.assets = assetsMatch[1].trim();
+        patch.residenceAndAssets = assetsMatch[1].trim();
+      }
+      continue;
+    }
+
     if (/Thống\s*kê\s*mùa\s*giải|Avg\s*Rating/i.test(line)) {
       const matches = parseIntFromChunk(line, /(\d+)\s*Trận/i);
       const goals = parseIntFromChunk(line, /(\d+)\s*Bàn/i);
@@ -482,7 +561,9 @@ export function parseFootballCareerHudFromText(
       if (famMatch?.[1]?.trim()) {
         const textVal = famMatch[1].trim();
         patch.familyBackground = textVal;
-        patch.residenceAndAssets = textVal;
+        if (!patch.assets) {
+          patch.residenceAndAssets = textVal;
+        }
       }
       continue;
     }

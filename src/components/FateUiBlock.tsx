@@ -151,6 +151,14 @@ function getModuleHeaderInfo(type: string): {
       return { label: 'Đơn hàng / Hóa đơn', accent: 'text-amber-300', Icon: Receipt };
     case 'meeting':
       return { label: 'Biên bản / Lịch họp', accent: 'text-indigo-300', Icon: Users };
+    case 'zhagao':
+      return { label: 'Trợ lý Bánh Rán (炸糕)', accent: 'text-amber-300', Icon: MessageCircle };
+    case 'tangyuan':
+      return { label: 'Trợ lý Thang Viên (汤圆)', accent: 'text-purple-300', Icon: MessageCircle };
+    case 'bank':
+      return { label: 'Biến động Số dư Ngân hàng', accent: 'text-emerald-300', Icon: Receipt };
+    case 'dashboard':
+      return { label: 'Hậu đài Tác giả · Số liệu', accent: 'text-sky-300', Icon: Award };
     case 'contract':
       return { label: 'Hợp đồng / Cam kết', accent: 'text-amber-200', Icon: FileSignature };
     case 'document':
@@ -209,7 +217,11 @@ function ChatModuleBody({ mod }: { mod: ParsedFateModule }) {
         const sender = hasSenderCol
           ? row.cols[0]
           : !isSelf && k !== 'msg' && k !== 'other' && k !== 'recv' && k !== 'left'
-            ? row.kind
+            ? k === 'cao' || k === 'zhagao'
+              ? 'Bánh Rán (炸糕)'
+              : k === 'thang' || k === 'tangyuan'
+                ? 'Thang Viên (汤圆)'
+                : row.kind
             : '';
         const text = hasSenderCol ? row.cols.slice(1).join(' | ') : row.cols.join(' | ');
 
@@ -328,7 +340,8 @@ function SocialModuleBody({ mod }: { mod: ParsedFateModule }) {
       row.kind === 'reply' ||
       row.kind === 'floor' ||
       row.kind === 'bình luận' ||
-      row.kind === 'tầng'
+      row.kind === 'tầng' ||
+      row.kind === 'lầu'
     ) {
       comments.push({
         author: row.cols[0] || 'Ẩn danh',
@@ -455,7 +468,11 @@ export const FateUiBlock = memo(function FateUiBlock({
         );
 
         const isChat =
-          mod.type === 'wechat' || mod.type === 'qq' || mod.type === 'sms';
+          mod.type === 'wechat' ||
+          mod.type === 'qq' ||
+          mod.type === 'sms' ||
+          mod.type === 'zhagao' ||
+          mod.type === 'tangyuan';
         const isSocial =
           mod.type === 'moments' ||
           mod.type === 'qzone' ||
@@ -465,7 +482,8 @@ export const FateUiBlock = memo(function FateUiBlock({
           mod.type === 'trending' ||
           mod.type === 'schedule' ||
           mod.type === 'grade' ||
-          mod.type === 'order';
+          mod.type === 'order' ||
+          mod.type === 'dashboard';
         const isBreaking = mod.type === 'breaking';
 
         return (

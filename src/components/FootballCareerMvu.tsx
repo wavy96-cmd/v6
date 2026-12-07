@@ -5,8 +5,10 @@ import {
   Briefcase,
   Calendar,
   Flame,
+  Gem,
   Heart,
   Home,
+  Landmark,
   MapPin,
   Shield,
   Sparkles,
@@ -25,6 +27,7 @@ import type {
 } from '../types/ark';
 import {
   createDefaultFootballMeta,
+  formatFootballCashEur,
   formatFootballMarketValueEurM,
   formatFootballWageEurK,
 } from '../utils/footballMvuHelper';
@@ -383,6 +386,34 @@ export const FootballCareerMvu: React.FC<FootballCareerMvuProps> = ({
                 </div>
               </div>
 
+              {/* Cash Balance & Personal Assets Strip */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-emerald-400/25 bg-[#101c28] p-3.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                    <Landmark className="h-3.5 w-3.5" />
+                    <span>Số dư tài khoản</span>
+                  </div>
+                  <div className="mt-1.5 text-xl font-black text-emerald-300 tabular-nums">
+                    {formatFootballCashEur(fb.cashBalance ?? 45000)}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
+                    Lương tuần: {formatFootballWageEurK(fb.weeklyWageEurK)}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-white/[0.08] bg-[#111A2E] p-3.5 sm:col-span-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                    <Gem className="h-3.5 w-3.5" />
+                    <span>Tài sản &amp; Hợp đồng tài trợ</span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-200 [overflow-wrap:anywhere]">
+                    {fb.assets ||
+                      fb.residenceAndAssets ||
+                      'Căn hộ tiêu chuẩn gần trung tâm huấn luyện CLB'}
+                  </p>
+                </div>
+              </div>
+
               {/* Season Stats Strip */}
               <div className="rounded-xl border border-white/[0.08] bg-[#111A2E] p-4">
                 <div className="flex items-center justify-between gap-2">
@@ -733,28 +764,32 @@ export const FootballCareerMvu: React.FC<FootballCareerMvuProps> = ({
                 </div>
               </div>
 
-              {/* Family & Assets (HUD Line 12) */}
+              {/* Family, Cash & Assets */}
               <div className="rounded-xl border border-white/[0.08] bg-[#111A2E] p-4">
-                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-                  <Home className="h-4 w-4" />
-                  Gia đình & Hậu phương
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+                    <Home className="h-4 w-4" />
+                    Gia đình, Số dư &amp; Tài sản
+                  </h3>
+                  <span className="text-xs font-bold text-emerald-300 tabular-nums">
+                    Số dư: {formatFootballCashEur(fb.cashBalance ?? 45000)}
+                  </span>
+                </div>
                 <div className="mt-2.5 space-y-2 text-sm text-slate-200">
                   <div>
                     <span className="text-xs font-semibold text-slate-400">
-                      Gia đình & Nơi ở / Tài sản:{' '}
+                      Gia đình &amp; Hậu phương:{' '}
                     </span>
                     <span>{fb.familyBackground}</span>
                   </div>
-                  {fb.residenceAndAssets &&
-                    fb.residenceAndAssets !== fb.familyBackground && (
-                      <div>
-                        <span className="text-xs font-semibold text-slate-400">
-                          Bất động sản & Đời sống:{' '}
-                        </span>
-                        <span>{fb.residenceAndAssets}</span>
-                      </div>
-                    )}
+                  {(fb.assets || fb.residenceAndAssets) && (
+                    <div>
+                      <span className="text-xs font-semibold text-slate-400">
+                        Tài sản &amp; Hợp đồng tài trợ:{' '}
+                      </span>
+                      <span>{fb.assets || fb.residenceAndAssets}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

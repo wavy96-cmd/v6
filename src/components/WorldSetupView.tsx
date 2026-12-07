@@ -37,6 +37,7 @@ import type {
   DramaLevel,
   ShowbizRegionId,
   ViewName,
+  WebnovelProfile,
   WorldGenreId,
   WorldLaunchMode,
   WorldLorebookEntry,
@@ -172,6 +173,15 @@ import {
   mergeWithDifferentLifeBuiltInLorebook,
   stripDifferentLifeBuiltInLorebook,
 } from '../data/differentLifeBuiltInLorebook';
+import {
+  DEFAULT_WEBNOVEL_PROFILE,
+  getWebnovelBuiltInLorebookEntries,
+  mergeWithWebnovelBuiltInLorebook,
+  normalizeWebnovelProfile,
+  stripWebnovelBuiltInLorebook,
+  WEBNOVEL_BUILTIN_ENTRY_PREFIX,
+} from '../data/webnovelBuiltInLorebook';
+import { WebnovelSetupForm } from './WebnovelSetupForm';
 import {
   createDefaultPokemonStarterProfile,
   PokemonLobbyCreatorPanel,
@@ -375,6 +385,11 @@ export function WorldSetupView({
         : { ...DEFAULT_CYBERPUNK_PROFILE },
   );
 
+  // Dedicated Khởi Điểm 1.3 (Văn Học Mạng) Author Profile
+  const [webnovelProfile, setWebnovelProfile] = useState<WebnovelProfile>(() =>
+    normalizeWebnovelProfile(state.world?.webnovelProfile),
+  );
+
   // World Lorebook entries (keyword-activated / SillyTavern compatible)
   const [lorebookEntries, setLorebookEntries] = useState<WorldLorebookEntry[]>(
     () =>
@@ -398,19 +413,31 @@ export function WorldSetupView({
                         ? getShowbizBuiltInLorebookEntries()
                         : initialGenre === 'football'
                           ? getFootballBuiltInLorebookEntries()
-                          : initialGenre === 'apocalypse'
-                            ? getApocalypseBuiltInLorebookEntries()
-                            : initialGenre === 'xuanhuan'
-                              ? getDouluoBuiltInLorebookEntries()
-                              : initialGenre === 'different_life'
-                                ? getDifferentLifeBuiltInLorebookEntries(
-                                    state.world?.differentLifeProfile ||
-                                      DEFAULT_DIFFERENT_LIFE_PROFILE,
-                                  )
-                                : initialGenre === 'scifi'
-                                  ? getCyberpunkBuiltInLorebookEntries()
-                                  : [],
+                          : initialGenre === 'webnovel'
+                            ? getWebnovelBuiltInLorebookEntries(
+                                state.world?.webnovelProfile ||
+                                  DEFAULT_WEBNOVEL_PROFILE,
+                              )
+                            : initialGenre === 'apocalypse'
+                              ? getApocalypseBuiltInLorebookEntries()
+                              : initialGenre === 'xuanhuan'
+                                ? getDouluoBuiltInLorebookEntries()
+                                : initialGenre === 'different_life'
+                                  ? getDifferentLifeBuiltInLorebookEntries(
+                                      state.world?.differentLifeProfile ||
+                                        DEFAULT_DIFFERENT_LIFE_PROFILE,
+                                    )
+                                  : initialGenre === 'scifi'
+                                    ? getCyberpunkBuiltInLorebookEntries()
+                                    : [],
   );
+
+  useEffect(() => {
+    if (genre !== 'webnovel') return;
+    setLorebookEntries((prev) =>
+      mergeWithWebnovelBuiltInLorebook(prev, webnovelProfile),
+    );
+  }, [genre, webnovelProfile]);
 
   // Load full 216-entry multi-zone Lorebook from /data/differentLifeLorebook.json whenever different_life or its zone toggles change
   useEffect(() => {
@@ -577,20 +604,22 @@ export function WorldSetupView({
       enableMartialSystem: nextMartial,
     });
     const stripOtherBuiltIns = (entries: WorldLorebookEntry[]) =>
-      stripFootballBuiltInLorebook(
-        stripCyberpunkBuiltInLorebook(
-          stripDifferentLifeBuiltInLorebook(
-            stripDongKinhBuiltInLorebook(
-              stripDouluoBuiltInLorebook(
-                stripApocalypseBuiltInLorebook(
-                  stripShowbizBuiltInLorebook(
-                    stripHunterJujutsuBuiltInLorebook(
-                      stripCourtIntrigueBuiltInLorebook(
-                        stripEsportsBuiltInLorebook(
-                          stripHkTriadBuiltInLorebook(
-                            stripPokemonBuiltInLorebook(
-                              stripTuTienBuiltInLorebook(
-                                stripOnePieceBuiltInLorebook(entries),
+      stripWebnovelBuiltInLorebook(
+        stripFootballBuiltInLorebook(
+          stripCyberpunkBuiltInLorebook(
+            stripDifferentLifeBuiltInLorebook(
+              stripDongKinhBuiltInLorebook(
+                stripDouluoBuiltInLorebook(
+                  stripApocalypseBuiltInLorebook(
+                    stripShowbizBuiltInLorebook(
+                      stripHunterJujutsuBuiltInLorebook(
+                        stripCourtIntrigueBuiltInLorebook(
+                          stripEsportsBuiltInLorebook(
+                            stripHkTriadBuiltInLorebook(
+                              stripPokemonBuiltInLorebook(
+                                stripTuTienBuiltInLorebook(
+                                  stripOnePieceBuiltInLorebook(entries),
+                                ),
                               ),
                             ),
                           ),
@@ -643,6 +672,13 @@ export function WorldSetupView({
     } else if (nextGenre === 'football') {
       setLorebookEntries((prev) =>
         mergeWithFootballBuiltInLorebook(stripOtherBuiltIns(prev)),
+      );
+    } else if (nextGenre === 'webnovel') {
+      setLorebookEntries((prev) =>
+        mergeWithWebnovelBuiltInLorebook(
+          stripOtherBuiltIns(prev),
+          webnovelProfile,
+        ),
       );
     } else if (nextGenre === 'apocalypse') {
       setLorebookEntries((prev) =>
@@ -1279,46 +1315,80 @@ export function WorldSetupView({
           }
         : undefined;
 
+    const normalizedWebnovelProfile: WebnovelProfile | undefined =
+      genre === 'webnovel'
+        ? normalizeWebnovelProfile({
+            ...webnovelProfile,
+            penName: pickUserOverDefault(
+              webnovelProfile.penName,
+              DEFAULT_WEBNOVEL_PROFILE.penName,
+              mcName,
+            ),
+            gender:
+              webnovelProfile.gender !== DEFAULT_WEBNOVEL_PROFILE.gender
+                ? webnovelProfile.gender
+                : mcGender.trim() || webnovelProfile.gender,
+            age:
+              webnovelProfile.age !== DEFAULT_WEBNOVEL_PROFILE.age
+                ? webnovelProfile.age
+                : Number.isFinite(parsedMcAgeNum) &&
+                    parsedMcAgeNum >= 12 &&
+                    parsedMcAgeNum <= 80
+                  ? parsedMcAgeNum
+                  : webnovelProfile.age,
+          })
+        : undefined;
+
     const effectiveMcName =
       genre === 'different_life' && normalizedDifferentLifeProfile
         ? normalizedDifferentLifeProfile.fullName
-        : genre === 'scifi' && normalizedCyberpunkProfile
-          ? normalizedCyberpunkProfile.alias
-          : genre === 'apocalypse' && normalizedApocalypseProfile
-            ? normalizedApocalypseProfile.name
-            : mcName.trim();
+        : genre === 'webnovel' && normalizedWebnovelProfile
+          ? normalizedWebnovelProfile.penName
+          : genre === 'scifi' && normalizedCyberpunkProfile
+            ? normalizedCyberpunkProfile.alias
+            : genre === 'apocalypse' && normalizedApocalypseProfile
+              ? normalizedApocalypseProfile.name
+              : mcName.trim();
     const effectiveMcGender =
       mcGender.trim() ||
       (genre === 'different_life' && normalizedDifferentLifeProfile
         ? normalizedDifferentLifeProfile.gender
-        : genre === 'scifi' && normalizedCyberpunkProfile
-          ? normalizedCyberpunkProfile.gender
-          : genre === 'apocalypse' && normalizedApocalypseProfile
-            ? normalizedApocalypseProfile.gender
-            : '');
+        : genre === 'webnovel' && normalizedWebnovelProfile
+          ? normalizedWebnovelProfile.gender
+          : genre === 'scifi' && normalizedCyberpunkProfile
+            ? normalizedCyberpunkProfile.gender
+            : genre === 'apocalypse' && normalizedApocalypseProfile
+              ? normalizedApocalypseProfile.gender
+              : '');
     const effectiveMcAge =
       mcAge.trim() ||
-      (genre === 'apocalypse' && normalizedApocalypseProfile
-        ? String(normalizedApocalypseProfile.age)
-        : '');
+      (genre === 'webnovel' && normalizedWebnovelProfile
+        ? String(normalizedWebnovelProfile.age)
+        : genre === 'apocalypse' && normalizedApocalypseProfile
+          ? String(normalizedApocalypseProfile.age)
+          : '');
     const effectiveMcRole =
       genre === 'different_life' && normalizedDifferentLifeProfile
         ? `${normalizedDifferentLifeProfile.lifeStage} · ${normalizedDifferentLifeProfile.majorOrRole}`
-        : genre === 'scifi' && normalizedCyberpunkProfile
-          ? mcRole.trim()
-            ? `${mcRole.trim()} · ${normalizedCyberpunkProfile.originLabel} (${normalizedCyberpunkProfile.districtTier})`
-            : `${normalizedCyberpunkProfile.originLabel} · ${normalizedCyberpunkProfile.districtTier}`
-          : genre === 'apocalypse' && normalizedApocalypseProfile
-            ? normalizedApocalypseProfile.occupation
-            : pokemonAutoRole;
+        : genre === 'webnovel' && normalizedWebnovelProfile
+          ? `Tác giả ${normalizedWebnovelProfile.platform} · ${normalizedWebnovelProfile.novelGenre}`
+          : genre === 'scifi' && normalizedCyberpunkProfile
+            ? mcRole.trim()
+              ? `${mcRole.trim()} · ${normalizedCyberpunkProfile.originLabel} (${normalizedCyberpunkProfile.districtTier})`
+              : `${normalizedCyberpunkProfile.originLabel} · ${normalizedCyberpunkProfile.districtTier}`
+            : genre === 'apocalypse' && normalizedApocalypseProfile
+              ? normalizedApocalypseProfile.occupation
+              : pokemonAutoRole;
     const subFormMetaDesc =
       genre === 'different_life' && normalizedDifferentLifeProfile
         ? `${normalizedDifferentLifeProfile.gender}, sinh ${normalizedDifferentLifeProfile.birthDate} (${normalizedDifferentLifeProfile.hometown}) · ${normalizedDifferentLifeProfile.schoolOrCompany} (${normalizedDifferentLifeProfile.gradeOrRank}) · Ngoại hình: ${normalizedDifferentLifeProfile.appearance} · Kinh tế: ${normalizedDifferentLifeProfile.familyEconomy}`
-        : genre === 'scifi' && normalizedCyberpunkProfile
-          ? `${normalizedCyberpunkProfile.gender} · Xuất thân: ${normalizedCyberpunkProfile.originLabel} · Tầng: ${normalizedCyberpunkProfile.districtTier} · Cấy ghép khởi đầu: ${normalizedCyberpunkProfile.starterCyberwareName} · ${normalizedCyberpunkProfile.appearance}`
-          : genre === 'apocalypse' && normalizedApocalypseProfile
-            ? `${normalizedApocalypseProfile.gender}, ${normalizedApocalypseProfile.age} tuổi · Gia cảnh: ${normalizedApocalypseProfile.familyLabel} · Lối vào: ${normalizedApocalypseProfile.entryName} · Bàn Tay Vàng: ${normalizedApocalypseProfile.goldenFinger}`
-            : '';
+        : genre === 'webnovel' && normalizedWebnovelProfile
+          ? `Họ tên thật: ${normalizedWebnovelProfile.fullName} · Nền tảng: ${normalizedWebnovelProfile.platform} · Tiểu thuyết: 《${normalizedWebnovelProfile.novelTitle}》 · ${normalizedWebnovelProfile.appearance}`
+          : genre === 'scifi' && normalizedCyberpunkProfile
+            ? `${normalizedCyberpunkProfile.gender} · Xuất thân: ${normalizedCyberpunkProfile.originLabel} · Tầng: ${normalizedCyberpunkProfile.districtTier} · Cấy ghép khởi đầu: ${normalizedCyberpunkProfile.starterCyberwareName} · ${normalizedCyberpunkProfile.appearance}`
+            : genre === 'apocalypse' && normalizedApocalypseProfile
+              ? `${normalizedApocalypseProfile.gender}, ${normalizedApocalypseProfile.age} tuổi · Gia cảnh: ${normalizedApocalypseProfile.familyLabel} · Lối vào: ${normalizedApocalypseProfile.entryName} · Bàn Tay Vàng: ${normalizedApocalypseProfile.goldenFinger}`
+              : '';
     const effectiveMcDesc =
       mcDescription.trim() && subFormMetaDesc
         ? `${mcDescription.trim()} | ${subFormMetaDesc}`
@@ -1403,6 +1473,9 @@ export function WorldSetupView({
         : {}),
       ...(normalizedCyberpunkProfile
         ? { cyberpunkProfile: normalizedCyberpunkProfile }
+        : {}),
+      ...(normalizedWebnovelProfile
+        ? { webnovelProfile: normalizedWebnovelProfile }
         : {}),
       ...(genre === 'xuanhuan' ? { douluoEra } : {}),
     };
@@ -1969,6 +2042,31 @@ export function WorldSetupView({
                 <span>Xem Lorebook</span>
               </button>
             </div>
+          )}
+
+          {/* Built-in Theo Đuổi Ước Mơ Tại Khởi Điểm 1.3 (Văn Học Mạng) Setup Form */}
+          {genre === 'webnovel' && (
+            <WebnovelSetupForm
+              profile={webnovelProfile}
+              activeLoreCount={
+                lorebookEntries.filter(
+                  (e) =>
+                    e.id.startsWith(WEBNOVEL_BUILTIN_ENTRY_PREFIX) && e.enabled,
+                ).length
+              }
+              onChange={(next) => {
+                setWebnovelProfile(next);
+                if (next.penName.trim() || next.fullName.trim()) {
+                  setMcName(next.penName.trim() || next.fullName.trim());
+                }
+                setMcRole(`Tác giả ${next.platform} · ${next.novelGenre}`);
+                setMcGender(next.gender);
+                setMcAge(String(next.age));
+              }}
+              onOpenLorebook={() =>
+                setOpenSections((prev) => ({ ...prev, lorebook: true }))
+              }
+            />
           )}
 
           {/* Built-in Cuộc Đời Khác Biệt v1.4 Interactive 4-Step Enrollment Form */}

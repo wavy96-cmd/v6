@@ -25,6 +25,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  Feather,
   FileSignature,
   FileText,
   Image as ImageIcon,
@@ -110,7 +111,10 @@ import {
 import { formatDongKinhCurrencyLabel } from '../utils/dongKinhMvuHelper';
 import { formatDifferentLifeMoney } from '../utils/differentLifeMvuHelper';
 import { formatCyberpunkCredits } from '../utils/cyberpunkMvuHelper';
-import { formatFootballMarketValueEurM } from '../utils/footballMvuHelper';
+import {
+  formatFootballCashEur,
+  formatFootballMarketValueEurM,
+} from '../utils/footballMvuHelper';
 import {
   computeAgeFromBirthday,
   formatAgeBirthdayLabel,
@@ -5002,11 +5006,13 @@ export const ChatView = memo(function ChatView({
                               ? 'bg-sky-500/18 text-sky-100 ring-sky-400/45 hover:bg-sky-500/28'
                               : mvuEligibility.flavor === 'cyberpunk'
                                 ? 'bg-[#081222] text-cyan-200 ring-cyan-400/50 hover:bg-[#0d1c33]'
-                                : mvuEligibility.flavor === 'xianxia'
-                                  ? 'bg-emerald-500/16 text-emerald-100 ring-emerald-400/38 hover:bg-emerald-500/26'
-                                  : mvuEligibility.flavor === 'one_piece'
-                                    ? 'bg-sky-500/16 text-sky-100 ring-sky-400/38 hover:bg-sky-500/26'
-                                    : 'bg-amber-500/16 text-amber-100 ring-amber-400/38 hover:bg-amber-500/26'
+                                : mvuEligibility.flavor === 'webnovel'
+                                  ? 'bg-[#1a1510] text-amber-200 ring-amber-400/50 hover:bg-[#261e15]'
+                                  : mvuEligibility.flavor === 'xianxia'
+                                    ? 'bg-emerald-500/16 text-emerald-100 ring-emerald-400/38 hover:bg-emerald-500/26'
+                                    : mvuEligibility.flavor === 'one_piece'
+                                      ? 'bg-sky-500/16 text-sky-100 ring-sky-400/38 hover:bg-sky-500/26'
+                                      : 'bg-amber-500/16 text-amber-100 ring-amber-400/38 hover:bg-amber-500/26'
                     }`}
                   >
                     {mvuEligibility.flavor === 'pokemon' ? (
@@ -5017,6 +5023,8 @@ export const ChatView = memo(function ChatView({
                       <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#d4af37]" />
                     ) : mvuEligibility.flavor === 'cyberpunk' ? (
                       <Cpu className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                    ) : mvuEligibility.flavor === 'webnovel' ? (
+                      <Feather className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                     ) : (
                       <ScrollText
                         className={`h-3.5 w-3.5 shrink-0 ${
@@ -5948,6 +5956,8 @@ export const ChatView = memo(function ChatView({
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#d4af37]" />
                   ) : mvuEligibility.flavor === 'football' ? (
                     <Trophy className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                  ) : mvuEligibility.flavor === 'webnovel' ? (
+                    <Feather className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                   ) : mvuEligibility.flavor === 'cyberpunk' ? (
                     <Cpu className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
                   ) : (
@@ -5975,21 +5985,23 @@ export const ChatView = memo(function ChatView({
                           ? 'text-[#f3d98b]'
                           : mvuEligibility.flavor === 'football'
                             ? 'text-emerald-200'
-                            : mvuEligibility.flavor === 'dong_kinh'
-                              ? 'text-[#f3d9a4]'
-                              : mvuEligibility.flavor === 'different_life'
-                                ? 'text-sky-200'
-                                : mvuEligibility.flavor === 'cyberpunk'
-                                  ? 'text-cyan-200'
-                                  : mvuEligibility.flavor === 'apocalypse'
+                            : mvuEligibility.flavor === 'webnovel'
+                              ? 'text-amber-200'
+                              : mvuEligibility.flavor === 'dong_kinh'
+                                ? 'text-[#f3d9a4]'
+                                : mvuEligibility.flavor === 'different_life'
+                                  ? 'text-sky-200'
+                                  : mvuEligibility.flavor === 'cyberpunk'
                                     ? 'text-cyan-200'
-                                    : mvuEligibility.flavor === 'xianxia'
-                                      ? 'text-emerald-200'
-                                      : mvuEligibility.flavor === 'douluo'
-                                        ? 'text-violet-200'
-                                        : mvuEligibility.flavor === 'one_piece'
-                                          ? 'text-sky-200'
-                                          : 'text-amber-200'
+                                    : mvuEligibility.flavor === 'apocalypse'
+                                      ? 'text-cyan-200'
+                                      : mvuEligibility.flavor === 'xianxia'
+                                        ? 'text-emerald-200'
+                                        : mvuEligibility.flavor === 'douluo'
+                                          ? 'text-violet-200'
+                                          : mvuEligibility.flavor === 'one_piece'
+                                            ? 'text-sky-200'
+                                            : 'text-amber-200'
                     }`}
                   >
                     {mvuEligibility.flavor === 'pokemon'
@@ -6005,44 +6017,50 @@ export const ChatView = memo(function ChatView({
                             ? `OVR ${resolvedMvu.snapshot.football.ovr} · ${resolvedMvu.snapshot.football.club}`
                             : resolvedMvu.snapshot?.destiny.realm?.trim() ||
                               'EA SPORTS FC 26 · Hồ Sơ Cầu Thủ'
-                          : mvuEligibility.flavor === 'dong_kinh'
-                            ? resolvedMvu.snapshot?.dongKinh
-                              ? [
-                                  resolvedMvu.snapshot.dongKinh.time.era,
-                                  resolvedMvu.snapshot.dongKinh.time.date,
-                                  resolvedMvu.snapshot.dongKinh.time.hour,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ') || 'Sổ Hành Tung'
-                              : 'Sổ Hành Tung'
-                            : mvuEligibility.flavor === 'different_life'
-                              ? resolvedMvu.snapshot?.differentLife
-                                ? `${resolvedMvu.snapshot.differentLife.world.lifeStage} · ${resolvedMvu.snapshot.differentLife.world.currentTime}`
-                                : 'Cổng Thông Tin Học Đường & Cuộc Đời · v1.4'
-                              : mvuEligibility.flavor === 'cyberpunk'
-                                ? resolvedMvu.snapshot?.cyberpunk?.environment.districtTier ||
-                                  appState.world?.cyberpunkProfile?.districtTier ||
-                                  'Tầng Phố Neon'
-                                : mvuEligibility.flavor === 'apocalypse'
-                                  ? (() => {
-                                      const fg =
-                                        resolvedMvu.snapshot?.apocalypse?.frozenGlobal;
-                                      if (fg) {
-                                        return `${fg.world.disasterStage} · ${fg.world.disasterCountdown}`;
-                                      }
-                                      return (
-                                        resolvedMvu.snapshot?.apocalypse?.storyDate ||
-                                        'Băng Phong Toàn Cầu v3.1.3'
-                                      );
-                                    })()
-                                  : mvuEligibility.flavor === 'douluo'
-                                    ? resolvedMvu.snapshot?.douluo?.rankTitle?.trim() ||
-                                      resolvedMvu.snapshot?.destiny.realm?.trim() ||
-                                      'Đấu La Đại Lục · Hồ Sơ Hồn Sư'
-                                    : resolvedMvu.snapshot?.destiny.realm?.trim() ||
-                                      (mvuEligibility.flavor === 'one_piece'
-                                        ? 'Chưa ghi nhận thực lực / truy nã'
-                                        : 'Chờ đồng bộ cảnh giới MVU')}
+                          : mvuEligibility.flavor === 'webnovel'
+                            ? resolvedMvu.snapshot?.webnovel
+                              ? `${resolvedMvu.snapshot.webnovel.protagonist.penName} · ${resolvedMvu.snapshot.webnovel.platform.contractPlatform}`
+                              : appState.world?.webnovelProfile
+                                ? `${appState.world.webnovelProfile.penName} · ${appState.world.webnovelProfile.platform}`
+                                : 'Khởi Điểm 1.3 · Hồ Sơ Tác Giả'
+                            : mvuEligibility.flavor === 'dong_kinh'
+                              ? resolvedMvu.snapshot?.dongKinh
+                                ? [
+                                    resolvedMvu.snapshot.dongKinh.time.era,
+                                    resolvedMvu.snapshot.dongKinh.time.date,
+                                    resolvedMvu.snapshot.dongKinh.time.hour,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ') || 'Sổ Hành Tung'
+                                : 'Sổ Hành Tung'
+                              : mvuEligibility.flavor === 'different_life'
+                                ? resolvedMvu.snapshot?.differentLife
+                                  ? `${resolvedMvu.snapshot.differentLife.world.lifeStage} · ${resolvedMvu.snapshot.differentLife.world.currentTime}`
+                                  : 'Cổng Thông Tin Học Đường & Cuộc Đời · v1.4'
+                                : mvuEligibility.flavor === 'cyberpunk'
+                                  ? resolvedMvu.snapshot?.cyberpunk?.environment.districtTier ||
+                                    appState.world?.cyberpunkProfile?.districtTier ||
+                                    'Tầng Phố Neon'
+                                  : mvuEligibility.flavor === 'apocalypse'
+                                    ? (() => {
+                                        const fg =
+                                          resolvedMvu.snapshot?.apocalypse?.frozenGlobal;
+                                        if (fg) {
+                                          return `${fg.world.disasterStage} · ${fg.world.disasterCountdown}`;
+                                        }
+                                        return (
+                                          resolvedMvu.snapshot?.apocalypse?.storyDate ||
+                                          'Băng Phong Toàn Cầu v3.1.3'
+                                        );
+                                      })()
+                                    : mvuEligibility.flavor === 'douluo'
+                                      ? resolvedMvu.snapshot?.douluo?.rankTitle?.trim() ||
+                                        resolvedMvu.snapshot?.destiny.realm?.trim() ||
+                                        'Đấu La Đại Lục · Hồ Sơ Hồn Sư'
+                                      : resolvedMvu.snapshot?.destiny.realm?.trim() ||
+                                        (mvuEligibility.flavor === 'one_piece'
+                                          ? 'Chưa ghi nhận thực lực / truy nã'
+                                          : 'Chờ đồng bộ cảnh giới MVU')}
                   </span>
                   <span className="text-slate-500 shrink-0" aria-hidden="true">
                     ·
@@ -6067,81 +6085,92 @@ export const ChatView = memo(function ChatView({
                               if (!fb) {
                                 return 'OVR · PlayStyles+ · Chuyển Nhượng · Đời Tư';
                               }
-                              return `${fb.position}${fb.fcIqRole ? ` (${fb.fcIqRole})` : ''} · ${formatFootballMarketValueEurM(fb.marketValueEurM)} · ${fb.seasonStats.matches} Trận · ${fb.seasonStats.goals}B/${fb.seasonStats.assists}KT`;
+                              return `${fb.position}${fb.fcIqRole ? ` (${fb.fcIqRole})` : ''} · ${formatFootballMarketValueEurM(fb.marketValueEurM)} · Số dư ${formatFootballCashEur(fb.cashBalance ?? 45000)} · ${fb.seasonStats.matches} Trận`;
                             })()
-                          : mvuEligibility.flavor === 'dong_kinh'
-                            ? resolvedMvu.snapshot?.dongKinh
-                              ? [
-                                  formatDongKinhCurrencyLabel(
-                                    resolvedMvu.snapshot.dongKinh.wealth,
-                                  ),
-                                  resolvedMvu.snapshot.dongKinh.travel.location,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ') || 'Chờ đồng bộ hành tung & tài sản'
-                              : 'Chờ đồng bộ hành tung & tài sản'
-                            : mvuEligibility.flavor === 'different_life'
-                              ? resolvedMvu.snapshot?.differentLife
-                                ? `${formatDifferentLifeMoney(resolvedMvu.snapshot.differentLife.finance.cash)} · ${resolvedMvu.snapshot.differentLife.world.currentLocation}`
-                                : 'Học tập · Tài chính · Nhân mạch · Sự nghiệp'
-                              : mvuEligibility.flavor === 'cyberpunk'
-                                ? (() => {
-                                    const cp = resolvedMvu.snapshot?.cyberpunk;
-                                    if (cp) {
-                                      return `${formatCyberpunkCredits(cp.protagonist.credits)} · Nhân Tính ${cp.protagonist.humanity}%`;
-                                    }
-                                    const prof = appState.world?.cyberpunkProfile;
-                                    return `${formatCyberpunkCredits(prof?.startingCredits ?? 3500)} · Nhân Tính ${prof?.startingHumanity ?? 78}%`;
-                                  })()
-                                : mvuEligibility.flavor === 'apocalypse'
+                          : mvuEligibility.flavor === 'webnovel'
+                            ? (() => {
+                                const wn = resolvedMvu.snapshot?.webnovel;
+                                if (!wn) {
+                                  const wp = appState.world?.webnovelProfile;
+                                  return wp
+                                    ? `《${wp.novelTitle}》 · Khả dụng ¥2,000 tệ`
+                                    : 'Nền tảng · Tiểu thuyết · Số dư & Thu nhập ¥';
+                                }
+                                return `《${wn.novel.title}》 · Khả dụng ¥${(wn.cashBalance ?? 0).toLocaleString('en-US')} tệ · ${wn.novel.progress}`;
+                              })()
+                            : mvuEligibility.flavor === 'dong_kinh'
+                              ? resolvedMvu.snapshot?.dongKinh
+                                ? [
+                                    formatDongKinhCurrencyLabel(
+                                      resolvedMvu.snapshot.dongKinh.wealth,
+                                    ),
+                                    resolvedMvu.snapshot.dongKinh.travel.location,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ') || 'Chờ đồng bộ hành tung & tài sản'
+                                : 'Chờ đồng bộ hành tung & tài sản'
+                              : mvuEligibility.flavor === 'different_life'
+                                ? resolvedMvu.snapshot?.differentLife
+                                  ? `${formatDifferentLifeMoney(resolvedMvu.snapshot.differentLife.finance.cash)} · ${resolvedMvu.snapshot.differentLife.world.currentLocation}`
+                                  : 'Học tập · Tài chính · Nhân mạch · Sự nghiệp'
+                                : mvuEligibility.flavor === 'cyberpunk'
                                   ? (() => {
-                                      const fg =
-                                        resolvedMvu.snapshot?.apocalypse?.frozenGlobal;
-                                      if (fg) {
-                                        return `${fg.world.temperature} · Tuyết ${fg.world.snowDepthMeters}m · Tinh Lực ${fg.player.stamina}/100 · ${fg.player.goldenFinger.name}`;
+                                      const cp = resolvedMvu.snapshot?.cyberpunk;
+                                      if (cp) {
+                                        return `${formatCyberpunkCredits(cp.protagonist.credits)} · Nhân Tính ${cp.protagonist.humanity}%`;
                                       }
-                                      return (
-                                        resolvedMvu.snapshot?.apocalypse?.headline ||
-                                        'Thế Giới · Người Chơi · Khu Tị Nạn · Vật Tư'
-                                      );
+                                      const prof = appState.world?.cyberpunkProfile;
+                                      return `${formatCyberpunkCredits(prof?.startingCredits ?? 3500)} · Nhân Tính ${prof?.startingHumanity ?? 78}%`;
                                     })()
-                                  : mvuEligibility.flavor === 'douluo'
+                                  : mvuEligibility.flavor === 'apocalypse'
                                     ? (() => {
-                                        const dl = resolvedMvu.snapshot?.douluo;
-                                        if (!dl) {
-                                          return 'Võ Hồn · Hồn Hoàn · Hồn Cốt · Thần Vị';
+                                        const fg =
+                                          resolvedMvu.snapshot?.apocalypse?.frozenGlobal;
+                                        if (fg) {
+                                          return `${fg.world.temperature} · Tuyết ${fg.world.snowDepthMeters}m · Tinh Lực ${fg.player.stamina}/100 · ${fg.player.goldenFinger.name}`;
                                         }
-                                        const totalRings = (dl.martialSouls || []).reduce(
-                                          (sum, ms) => sum + (ms.rings?.length || 0),
-                                          0,
-                                        );
                                         return (
-                                          [
-                                            dl.soulPowerRank
-                                              ? `Cấp ${dl.soulPowerRank}`
-                                              : null,
-                                            dl.martialSouls?.[0]?.name || null,
-                                            totalRings > 0
-                                              ? `${totalRings} Hồn Hoàn`
-                                              : null,
-                                          ]
-                                            .filter(Boolean)
-                                            .join(' · ') ||
-                                          'Võ Hồn · Hồn Hoàn · Hồn Cốt · Thần Vị'
+                                          resolvedMvu.snapshot?.apocalypse?.headline ||
+                                          'Thế Giới · Người Chơi · Khu Tị Nạn · Vật Tư'
                                         );
                                       })()
-                                    : resolvedMvu.snapshot
+                                    : mvuEligibility.flavor === 'douluo'
                                       ? (() => {
-                                          const snap = resolvedMvu.snapshot;
-                                          const livingCount = snap.relations.filter(
-                                            (r) => !r.isDeceased,
-                                          ).length;
-                                          const hpChunk = snap.vitals?.hp
-                                            ? `HP ${getMvuVitalPercent(snap.vitals.hp)}% · `
-                                            : '';
-                                          return `${hpChunk}${snap.techniques.length} ${mvuFlavorMeta.techUnit} · ${snap.inventory.length} ${mvuFlavorMeta.itemUnit} · ${livingCount} ${mvuFlavorMeta.relUnit}`;
+                                          const dl = resolvedMvu.snapshot?.douluo;
+                                          if (!dl) {
+                                            return 'Võ Hồn · Hồn Hoàn · Hồn Cốt · Thần Vị';
+                                          }
+                                          const totalRings = (dl.martialSouls || []).reduce(
+                                            (sum, ms) => sum + (ms.rings?.length || 0),
+                                            0,
+                                          );
+                                          return (
+                                            [
+                                              dl.soulPowerRank
+                                                ? `Cấp ${dl.soulPowerRank}`
+                                                : null,
+                                              dl.martialSouls?.[0]?.name || null,
+                                              totalRings > 0
+                                                ? `${totalRings} Hồn Hoàn`
+                                                : null,
+                                            ]
+                                              .filter(Boolean)
+                                              .join(' · ') ||
+                                            'Võ Hồn · Hồn Hoàn · Hồn Cốt · Thần Vị'
+                                          );
                                         })()
-                                      : `0 ${mvuFlavorMeta.techUnit} · 0 ${mvuFlavorMeta.itemUnit} · 0 ${mvuFlavorMeta.relUnit}`}
+                                      : resolvedMvu.snapshot
+                                        ? (() => {
+                                            const snap = resolvedMvu.snapshot;
+                                            const livingCount = snap.relations.filter(
+                                              (r) => !r.isDeceased,
+                                            ).length;
+                                            const hpChunk = snap.vitals?.hp
+                                              ? `HP ${getMvuVitalPercent(snap.vitals.hp)}% · `
+                                              : '';
+                                            return `${hpChunk}${snap.techniques.length} ${mvuFlavorMeta.techUnit} · ${snap.inventory.length} ${mvuFlavorMeta.itemUnit} · ${livingCount} ${mvuFlavorMeta.relUnit}`;
+                                          })()
+                                        : `0 ${mvuFlavorMeta.techUnit} · 0 ${mvuFlavorMeta.itemUnit} · 0 ${mvuFlavorMeta.relUnit}`}
                   </span>
                   {mvuEligibility.flavor === 'cyberpunk' &&
                     (resolvedMvu.snapshot?.cyberpunk?.protagonist.humanity ?? 100) <
@@ -6153,6 +6182,7 @@ export const ChatView = memo(function ChatView({
                   {resolvedMvu.snapshot &&
                     mvuEligibility.flavor !== 'showbiz' &&
                     mvuEligibility.flavor !== 'football' &&
+                    mvuEligibility.flavor !== 'webnovel' &&
                     mvuEligibility.flavor !== 'pokemon' &&
                     mvuEligibility.flavor !== 'dong_kinh' &&
                     mvuEligibility.flavor !== 'different_life' &&
@@ -6177,21 +6207,23 @@ export const ChatView = memo(function ChatView({
                         ? 'text-[#d4af37] hover:text-[#f3d98b]'
                         : mvuEligibility.flavor === 'football'
                           ? 'text-emerald-300 hover:text-emerald-100'
-                          : mvuEligibility.flavor === 'dong_kinh'
-                            ? 'text-[#e3b975] hover:text-[#fbe9c8]'
-                            : mvuEligibility.flavor === 'different_life'
-                              ? 'text-sky-300 hover:text-sky-100'
-                              : mvuEligibility.flavor === 'cyberpunk'
-                                ? 'text-cyan-300 hover:text-cyan-100'
-                                : mvuEligibility.flavor === 'apocalypse'
+                          : mvuEligibility.flavor === 'webnovel'
+                            ? 'text-amber-300 hover:text-amber-100'
+                            : mvuEligibility.flavor === 'dong_kinh'
+                              ? 'text-[#e3b975] hover:text-[#fbe9c8]'
+                              : mvuEligibility.flavor === 'different_life'
+                                ? 'text-sky-300 hover:text-sky-100'
+                                : mvuEligibility.flavor === 'cyberpunk'
                                   ? 'text-cyan-300 hover:text-cyan-100'
-                                  : mvuEligibility.flavor === 'xianxia'
-                                    ? 'text-emerald-300 hover:text-emerald-200'
-                                    : mvuEligibility.flavor === 'douluo'
-                                      ? 'text-violet-300 hover:text-violet-200'
-                                      : mvuEligibility.flavor === 'one_piece'
-                                        ? 'text-sky-300 hover:text-sky-200'
-                                        : 'text-amber-300 hover:text-amber-200'
+                                  : mvuEligibility.flavor === 'apocalypse'
+                                    ? 'text-cyan-300 hover:text-cyan-100'
+                                    : mvuEligibility.flavor === 'xianxia'
+                                      ? 'text-emerald-300 hover:text-emerald-200'
+                                      : mvuEligibility.flavor === 'douluo'
+                                        ? 'text-violet-300 hover:text-violet-200'
+                                        : mvuEligibility.flavor === 'one_piece'
+                                          ? 'text-sky-300 hover:text-sky-200'
+                                          : 'text-amber-300 hover:text-amber-200'
                   }`}
                 >
                   {mvuEligibility.flavor === 'pokemon' ? 'Mở Pokédex' : 'Mở MVU'}

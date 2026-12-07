@@ -365,16 +365,19 @@ function findUnclosedSpecialBlockEnd(
 }
 
 const HUD_EMOJI_LINE_RE =
-  /^(?:⚽|🏟️|📅|⭐|⚡|🔥|💎|🌐|👔|💰|📊|❤️|🏠|🤝|📍|🕒|🏆|🎯|📈|👥|💵|🎮|🛡️|⚔️|🎒|📌|📋|🧬|💫)/u;
+  /^(?:⚽|🏟️|📅|⭐|⚡|🔥|💎|🌐|👔|💰|📊|❤️|🏠|🤝|📍|🕒|🏆|🎯|📈|👥|💵|🎮|🛡️|⚔️|🎒|📌|📋|🧬|💫|✍️?|💬|👤|🏢|📝|📖|🏅|🏷️?|🎭|💡|━)/u;
 
 const HUD_TITLE_LINE_RE =
-  /^(?:⚽\s*)?\[(?:EA\s*(?:SPORTS\s*)?FC\s*26[^\]]*HUD|[^\]]*(?:PLAYER\s+CAREER\s+HUD|STATUS\s+HUD|BẢNG\s+TRẠNG\s+THÁI|THÔNG\s+TIN\s+HIỆN\s+TẠI)[^\]]*)\]/i;
+  /^(?:(?:⚽|✍️?)\s*)?\[(?:EA\s*(?:SPORTS\s*)?FC\s*26[^\]]*HUD|KHỞI\s*ĐIỂM[^\]]*HUD|[^\]]*(?:PLAYER\s+CAREER\s+HUD|HỒ\s+SƠ\s+TÁC\s+GIẢ|STATUS\s+HUD|BẢNG\s+TRẠNG\s+THÁI|THÔNG\s+TIN\s+HIỆN\s+TẠI)[^\]]*)\]/i;
 
 function isHudStatusParagraph(part: string): boolean {
   const trimmed = part.trim();
   if (!trimmed) return false;
   if (
     /⚽?\s*\[EA\s*(?:SPORTS\s*)?FC\s*26\s*[·|]\s*PLAYER\s*CAREER\s*HUD\]/i.test(
+      trimmed,
+    ) ||
+    /✍️?\s*\[KHỞI\s*ĐIỂM\s*[·|]\s*HỒ\s*SƠ\s*TÁC\s*GIẢ\s*&\s*SÁNG\s*TÁC\s*HUD\]/i.test(
       trimmed,
     )
   ) {

@@ -112,6 +112,11 @@ import { formatCyberpunkLaunchPrompt } from './data/cyberpunkBuiltInLorebook';
 import { createInitialCyberpunkMvuSnapshot } from './utils/cyberpunkMvuHelper';
 import { mergeWithFootballBuiltInLorebook } from './data/footballBuiltInLorebook';
 import {
+  formatWebnovelLaunchPrompt,
+  mergeWithWebnovelBuiltInLorebook,
+  normalizeWebnovelProfile,
+} from './data/webnovelBuiltInLorebook';
+import {
   AVATAR_COMFYUI_TIMEOUT_MS,
   AVATAR_SEEDREAM_TIMEOUT_MS,
   buildCharacterPortraitPrompt,
@@ -6951,6 +6956,7 @@ export default function App() {
               apocalypseProfile: latest.world?.apocalypseProfile,
               differentLifeProfile: latest.world?.differentLifeProfile,
               cyberpunkProfile: latest.world?.cyberpunkProfile,
+              webnovelProfile: latest.world?.webnovelProfile,
             },
           );
           if (rawExtractedMvuState && mvuEligibilityForSave.eligible) {
@@ -7766,7 +7772,12 @@ export default function App() {
           const effectiveLore =
             payload.genre === 'football'
               ? mergeWithFootballBuiltInLorebook(filteredLore)
-              : filteredLore;
+              : payload.genre === 'webnovel'
+                ? mergeWithWebnovelBuiltInLorebook(
+                    filteredLore,
+                    payload.webnovelProfile,
+                  )
+                : filteredLore;
           return effectiveLore.length > 0 ? { lorebook: effectiveLore } : {};
         })(),
         ...(payload.pokemonStarter
@@ -7783,6 +7794,9 @@ export default function App() {
           : {}),
         ...(payload.cyberpunkProfile
           ? { cyberpunkProfile: payload.cyberpunkProfile }
+          : {}),
+        ...(payload.webnovelProfile
+          ? { webnovelProfile: normalizeWebnovelProfile(payload.webnovelProfile) }
           : {}),
         ...(payload.douluoEra ? { douluoEra: payload.douluoEra } : {}),
       };
@@ -8111,6 +8125,11 @@ export default function App() {
             : payload.genre === 'scifi' && payload.cyberpunkProfile
               ? formatCyberpunkLaunchPrompt(
                   payload.cyberpunkProfile,
+                  payload.openingScenario,
+                )
+            : payload.genre === 'webnovel' && payload.webnovelProfile
+              ? formatWebnovelLaunchPrompt(
+                  payload.webnovelProfile,
                   payload.openingScenario,
                 )
             : payload.genre === 'apocalypse' && payload.apocalypseProfile
@@ -9196,7 +9215,12 @@ export default function App() {
         const normalizedImportedLorebook =
           resolvedGenre === 'football'
             ? mergeWithFootballBuiltInLorebook(filteredImportedLorebook)
-            : filteredImportedLorebook;
+            : resolvedGenre === 'webnovel'
+              ? mergeWithWebnovelBuiltInLorebook(
+                  filteredImportedLorebook,
+                  rawRootWorld?.webnovelProfile,
+                )
+              : filteredImportedLorebook;
 
         const nextPlayer: PlayerInfo =
           root.player && typeof root.player === 'object'
@@ -9223,9 +9247,11 @@ export default function App() {
                   ? 'Showbiz Hiện đại'
                   : resolvedGenre === 'football'
                     ? 'EA SPORTS FC 26 Career'
-                    : resolvedGenre === 'dong_kinh'
-                      ? 'Đông Kinh Mộng Hoa Lục'
-                      : fresh.world.name,
+                    : resolvedGenre === 'webnovel'
+                      ? 'Theo Đuổi Ước Mơ Tại Khởi Điểm'
+                      : resolvedGenre === 'dong_kinh'
+                        ? 'Đông Kinh Mộng Hoa Lục'
+                        : fresh.world.name,
               ...(resolvedGenre ? { genre: resolvedGenre } : {}),
               ...(normalizedImportedLorebook.length > 0
                 ? { lorebook: normalizedImportedLorebook }
@@ -12548,6 +12574,15 @@ export default function App() {
                     s.world?.lorebook,
                     slotInferredGenre,
                   );
+                  const normalizedSlotLorebook =
+                    slotInferredGenre === 'football'
+                      ? mergeWithFootballBuiltInLorebook(filteredSlotLorebook)
+                      : slotInferredGenre === 'webnovel'
+                        ? mergeWithWebnovelBuiltInLorebook(
+                            filteredSlotLorebook,
+                            s.world?.webnovelProfile,
+                          )
+                        : filteredSlotLorebook;
                   const nextWorld: WorldInfo = s.world
                     ? {
                         ...s.world,
@@ -12555,13 +12590,16 @@ export default function App() {
                           ? { genre: slotInferredGenre }
                           : {}),
                         lorebook:
-                          filteredSlotLorebook.length > 0
-                            ? filteredSlotLorebook
+                          normalizedSlotLorebook.length > 0
+                            ? normalizedSlotLorebook
                             : undefined,
                       }
                     : {
                         ...fresh.world,
                         ...(slotInferredGenre ? { genre: slotInferredGenre } : {}),
+                        ...(normalizedSlotLorebook.length > 0
+                          ? { lorebook: normalizedSlotLorebook }
+                          : {}),
                       };
                   const nextMemory = s.memory
                     ? normalizeMemoryConfig(s.memory)

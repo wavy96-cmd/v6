@@ -96,8 +96,21 @@ import type {
   MvuHongKongMeta,
   MvuHunterMeta,
   MvuPokemonMeta,
+  MvuWebnovelMeta,
   PokemonStarterProfile,
+  WebnovelProfile,
 } from '../types/ark';
+import {
+  createDefaultWebnovelMeta,
+  mergeMvuWebnovelMeta,
+  parseWebnovelHudFromText,
+  sanitizeMvuWebnovelMeta,
+  syncWebnovelSnapshotFromMeta,
+} from './webnovelMvuHelper';
+import {
+  getWebnovelAssistantMeta,
+  getWebnovelStylePackage,
+} from '../data/webnovelBuiltInLorebook';
 import {
   createDefaultFootballMeta,
   mergeMvuFootballMeta,
@@ -198,7 +211,8 @@ export type MvuGenreFlavor =
   | 'douluo'
   | 'different_life'
   | 'cyberpunk'
-  | 'football';
+  | 'football'
+  | 'webnovel';
 
 export interface MvuEligibility {
   eligible: boolean;
@@ -1998,6 +2012,18 @@ export function getMvuFlavorMeta(flavor: MvuGenreFlavor): MvuFlavorMeta {
       relUnit: 'quan hệ',
     };
   }
+  if (flavor === 'webnovel') {
+    return {
+      panelTitle: 'KHỞI ĐIỂM · HỒ SƠ TÁC GIẢ & SÁNG TÁC',
+      badgeLabel: 'Khởi Điểm',
+      buttonTitle:
+        'Mở Hồ Sơ Tác Giả & Sáng Tác Văn Học Mạng (Bút danh, Nền tảng, Thu nhập ¥, Tiến độ chương & Ghi chú phục bút)',
+      buttonAriaLabel: 'Mở MVU Theo Đuổi Ước Mơ Tại Khởi Điểm',
+      techUnit: 'tác phẩm',
+      itemUnit: 'ghi chú',
+      relUnit: 'nhân mạch',
+    };
+  }
   return {
     panelTitle: 'Ngọc Giản Tu Chân · Tu Tiên & Huyền Huyễn',
     badgeLabel: 'Ngọc Giản',
@@ -2046,6 +2072,9 @@ const CYBERPUNK_HINT_RE =
 const FOOTBALL_HINT_RE =
   /(?:ea\s*sports?\s*fc\s*26|\bfc\s*26\b|player\s*career\s*hud|premier\s*league|la\s*liga|champions\s*league|ballon\s*d['’]?or|golden\s*boy|bóng\s*đá\s*chuyên\s*nghiệp|sự\s*nghiệp\s*cầu\s*thủ|playstyles\+|fc\s*iq)/i;
 
+const WEBNOVEL_HINT_RE =
+  /(?:theo\s*đuổi\s*ước\s*mơ\s*tại\s*khởi\s*điểm|khởi\s*điểm\s*trung\s*văn\s*võng|tấn\s*giang\s*văn\s*học\s*thành|phiên\s*xoay\s*tiểu\s*thuyết|thất\s*miêu\s*tiểu\s*thuyết|phi\s*lư\s*tiểu\s*thuyết|túng\s*hoành\s*trung\s*văn\s*võng|biên\s*tập\s*viên\s*mật\s*ong|hồ\s*sơ\s*tác\s*giả\s*&\s*sáng\s*tác|văn\s*học\s*mạng)/i;
+
 const MODERN_NON_MVU_GENRES = new Set([
   'slice_of_life',
   'urban',
@@ -2092,6 +2121,7 @@ function detectMvuFlavorFromTurns(
     const snap = turns[i]?.mvuState;
     if (!snap || typeof snap !== 'object') continue;
     if (snap.showbiz) return 'showbiz';
+    if (snap.webnovel) return 'webnovel';
     if (snap.football) return 'football';
     if (snap.pokemon) return 'pokemon';
     if (snap.douluo) return 'douluo';
@@ -2168,6 +2198,10 @@ export function getMvuEligibility(state?: ArkState | null): MvuEligibility {
 
   if (genre === 'pokemon' || (!genre && POKEMON_HINT_RE.test(genreLabel))) {
     return { eligible: true, flavor: 'pokemon' };
+  }
+
+  if (genre === 'webnovel' || (!genre && WEBNOVEL_HINT_RE.test(genreLabel))) {
+    return { eligible: true, flavor: 'webnovel' };
   }
 
   if (genre === 'football' || (!genre && FOOTBALL_HINT_RE.test(genreLabel))) {
@@ -2273,6 +2307,13 @@ export function getMvuEligibility(state?: ArkState | null): MvuEligibility {
     POKEMON_HINT_RE.test(worldCoreText)
   ) {
     return { eligible: true, flavor: 'pokemon' };
+  }
+
+  if (
+    (!genre || MODERN_NON_MVU_GENRES.has(genre)) &&
+    WEBNOVEL_HINT_RE.test(worldCoreText)
+  ) {
+    return { eligible: true, flavor: 'webnovel' };
   }
 
   if (
@@ -5138,11 +5179,24 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     football = sanitizeMvuFootballMeta(rawFootball);
   }
 
+  // Optional Webnovel (Theo Đuổi Ước Mơ Tại Khởi Điểm 1.3) metadata
+  let webnovel: MvuWebnovelMeta | undefined;
+  const rawWebnovel =
+    root.webnovel && typeof root.webnovel === 'object'
+      ? (root.webnovel as Record<string, unknown>)
+      : root.qidian && typeof root.qidian === 'object'
+        ? (root.qidian as Record<string, unknown>)
+        : null;
+  if (rawWebnovel) {
+    webnovel = sanitizeMvuWebnovelMeta(rawWebnovel);
+  }
+
   // Optional Đông Kinh Mộng Hoa Lục (Northern Song 1124) metadata
   // Only parse when no other explicit genre-specific MVU payload already exists on the snapshot
   const hasOtherFlavorPayload = Boolean(
     showbiz ||
       football ||
+      webnovel ||
       pokemon ||
       hongKong ||
       esports ||
@@ -5170,6 +5224,7 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
   const consolidatedInventory =
     showbiz ||
     football ||
+    webnovel ||
     pokemon ||
     hongKong ||
     esports ||
@@ -5199,6 +5254,7 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     !xianxia &&
     !showbiz &&
     !football &&
+    !webnovel &&
     !pokemon &&
     !hongKong &&
     !esports &&
@@ -5232,6 +5288,7 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     ...(xianxia ? { xianxia } : {}),
     ...(showbiz ? { showbiz } : {}),
     ...(football ? { football } : {}),
+    ...(webnovel ? { webnovel } : {}),
     ...(pokemon ? { pokemon } : {}),
     ...(hongKong ? { hongKong } : {}),
     ...(esports ? { esports } : {}),
@@ -5251,6 +5308,13 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
         snapshot: baseSnapshot,
         mcName: baseSnapshot.destiny?.name || baseSnapshot.destiny?.title || '',
       }).snapshot || baseSnapshot
+    );
+  }
+  if (webnovel) {
+    return syncWebnovelSnapshotFromMeta(
+      webnovel,
+      baseSnapshot,
+      baseSnapshot.destiny?.name,
     );
   }
   if (differentLife) {
@@ -5337,6 +5401,7 @@ export function extractMvuStateFromText(
     apocalypseProfile?: ApocalypseCharacterProfile | null;
     differentLifeProfile?: DifferentLifeProfile | null;
     cyberpunkProfile?: CyberpunkProfile | null;
+    webnovelProfile?: WebnovelProfile | null;
   },
 ): MvuSnapshot | null {
   try {
@@ -5494,6 +5559,10 @@ export function extractMvuStateFromText(
       /⚽?\s*\[EA\s*(?:SPORTS\s*)?FC\s*26\s*[·|]\s*PLAYER\s*CAREER\s*HUD\]/i.test(
         withoutDrafts,
       );
+    const hasWebnovelHud =
+      /✍️?\s*\[KHỞI\s*ĐIỂM\s*[·|]\s*HỒ\s*SƠ\s*TÁC\s*GIẢ\s*&\s*SÁNG\s*TÁC\s*HUD\]/i.test(
+        withoutDrafts,
+      );
 
     let parsedFromJson: MvuSnapshot | null = null;
     if (/<mvu_state\b/i.test(withoutDrafts)) {
@@ -5538,6 +5607,18 @@ export function extractMvuStateFromText(
           )
         : undefined;
 
+    const webnovelHudMeta =
+      hasWebnovelHud || options?.flavor === 'webnovel'
+        ? parseWebnovelHudFromText(
+            withoutDrafts,
+            parsedFromJson?.webnovel ||
+              options?.previousMvu?.webnovel ||
+              (options?.webnovelProfile
+                ? createDefaultWebnovelMeta(options.webnovelProfile)
+                : null),
+          )
+        : undefined;
+
     if (parsedFromJson) {
       if (hudMeta) {
         return {
@@ -5546,7 +5627,31 @@ export function extractMvuStateFromText(
             mergeMvuFootballMeta(parsedFromJson.football, hudMeta) || hudMeta,
         };
       }
+      if (webnovelHudMeta) {
+        const mergedWn =
+          mergeMvuWebnovelMeta(parsedFromJson.webnovel, webnovelHudMeta) ||
+          webnovelHudMeta;
+        return syncWebnovelSnapshotFromMeta(
+          mergedWn,
+          parsedFromJson,
+          options?.mcName,
+        );
+      }
       return parsedFromJson;
+    }
+
+    if (webnovelHudMeta) {
+      const wnClosedOrComplete =
+        !options?.requireClosed ||
+        /💡\s*Gợi\s*ý\s*trợ\s*lý/i.test(withoutDrafts) ||
+        /<\/mvu_state\s*>|<lk_choices\b/i.test(withoutDrafts);
+      if (wnClosedOrComplete) {
+        return syncWebnovelSnapshotFromMeta(
+          webnovelHudMeta,
+          options?.previousMvu,
+          options?.mcName,
+        );
+      }
     }
 
     if (hudMeta) {
@@ -5581,7 +5686,7 @@ export function extractMvuStateFromText(
             ...(basePrev?.vitals || {}),
             hp: basePrev?.vitals?.hp || { current: 100, max: 100 },
             condition: hudMeta.sharpnessLabel,
-            currency: `€${hudMeta.weeklyWageEurK.toLocaleString('en-US')}K/tuần`,
+            currency: `Số dư €${(hudMeta.cashBalance ?? 45000).toLocaleString('en-US')} · €${hudMeta.weeklyWageEurK.toLocaleString('en-US')}K/tuần`,
             reputation: `Hype ${hudMeta.hypePct}% · ${hudMeta.fansLabel}`,
           },
           techniques: basePrev?.techniques || [],
@@ -6844,6 +6949,7 @@ const MODERN_SCRUB_GENRES = new Set([
   'apocalypse',
   'pokemon',
   'football',
+  'webnovel',
 ]);
 
 /**
@@ -6920,6 +7026,7 @@ export function sanitizeTurnsMvuSnapshots(
       !working.hunter &&
       !working.pokemon &&
       !working.football &&
+      !working.webnovel &&
       !working.showbiz &&
       !isShowbizSave
     ) {
@@ -6933,6 +7040,7 @@ export function sanitizeTurnsMvuSnapshots(
     if (
       !working.showbiz &&
       !working.football &&
+      !working.webnovel &&
       !working.pokemon &&
       !working.hongKong &&
       !working.esports &&
@@ -7294,6 +7402,7 @@ export function mergeMvuSnapshotPreservingHistory(options: {
     }
     if (
       flavor === 'football' ||
+      flavor === 'webnovel' ||
       flavor === 'hong_kong' ||
       flavor === 'esports' ||
       flavor === 'hunter_jujutsu' ||
@@ -7964,6 +8073,10 @@ export function mergeMvuSnapshotPreservingHistory(options: {
     basePrev.football,
     incoming.football,
   );
+  const mergedWebnovel = mergeMvuWebnovelMeta(
+    basePrev.webnovel,
+    incoming.webnovel,
+  );
 
   const combinedSnapshot: MvuSnapshot =
     flavor === 'showbiz'
@@ -8005,6 +8118,7 @@ export function mergeMvuSnapshotPreservingHistory(options: {
           ...(mergedXianxia ? { xianxia: mergedXianxia } : {}),
           ...(mergedShowbiz ? { showbiz: mergedShowbiz } : {}),
           ...(mergedFootball ? { football: mergedFootball } : {}),
+          ...(mergedWebnovel ? { webnovel: mergedWebnovel } : {}),
           ...(mergedPokemon ? { pokemon: mergedPokemon } : {}),
           ...(mergedHongKong ? { hongKong: mergedHongKong } : {}),
           ...(mergedEsports ? { esports: mergedEsports } : {}),
@@ -8029,6 +8143,13 @@ export function mergeMvuSnapshotPreservingHistory(options: {
   if (flavor === 'showbiz') {
     return finalizeShowbizSnapshot(combinedSnapshot);
   }
+  if (flavor === 'webnovel' && mergedWebnovel) {
+    return syncWebnovelSnapshotFromMeta(
+      mergedWebnovel,
+      combinedSnapshot,
+      mcName || combinedSnapshot.destiny.name,
+    );
+  }
   if (flavor === 'different_life' && mergedDifferentLife) {
     return syncDifferentLifeSnapshotFromMeta(
       mergedDifferentLife,
@@ -8052,6 +8173,7 @@ export function mergeMvuSnapshotPreservingHistory(options: {
   }
   if (
     flavor === 'football' ||
+    flavor === 'webnovel' ||
     flavor === 'pokemon' ||
     flavor === 'hong_kong' ||
     flavor === 'esports' ||
@@ -8300,6 +8422,7 @@ export function buildMvuSystemPromptDirective(options: {
   apocalypseProfile?: ApocalypseCharacterProfile;
   differentLifeProfile?: DifferentLifeProfile;
   cyberpunkProfile?: CyberpunkProfile;
+  webnovelProfile?: WebnovelProfile;
   douluoEra?: DouluoEraId;
 }): string {
   const {
@@ -8313,6 +8436,7 @@ export function buildMvuSystemPromptDirective(options: {
     apocalypseProfile,
     differentLifeProfile,
     cyberpunkProfile,
+    webnovelProfile,
     douluoEra,
   } = options;
   const mcLabel = mcName.trim() || 'Nhân vật chính';
@@ -8365,6 +8489,7 @@ export function buildMvuSystemPromptDirective(options: {
         ...(previousMvu.apocalypse ? { apocalypse: previousMvu.apocalypse } : {}),
         ...(previousMvu.douluo ? { douluo: previousMvu.douluo } : {}),
         ...(previousMvu.football ? { football: previousMvu.football } : {}),
+        ...(previousMvu.webnovel ? { webnovel: previousMvu.webnovel } : {}),
         ...(previousMvu.showbiz
           ? {
               showbiz: {
@@ -8391,8 +8516,10 @@ export function buildMvuSystemPromptDirective(options: {
         flavor === 'showbiz'
           ? 'TRẠNG THÁI MVU SHOWBIZ CỦA LƯỢT TRƯỚC (giữ nguyên toàn bộ sản phẩm âm nhạc, hợp đồng, công ty, thương hiệu thời trang, lookbook thiết kế hợp lệ, BXH & Sao, cộng đồng Fan/Fandom, tài sản, gia đình & Bạn Bè còn hiệu lực; chỉ cập nhật những mục thay đổi trong lượt mới):'
           : flavor === 'football'
-            ? 'TRẠNG THÁI HỒ SƠ CẦU THỦ EA SPORTS FC 26 CỦA LƯỢT TRƯỚC (giữ nguyên CLB, Vị trí/FC IQ Role, OVR, POT, XP, 6 chỉ số PAC/SHO/PAS/DRI/DEF/PHY, Sharpness, PlayStyles+, Hype, Fan, Manager Rating, Giá trị chuyển nhượng, Lương tuần, Thống kê mùa giải, Tình cảm/Hẹn hò, Gia đình/Hậu phương & Quan hệ nổi bật; chỉ cập nhật những mục thực tế thay đổi trong lượt mới):'
-            : flavor === 'pokemon'
+            ? 'TRẠNG THÁI HỒ SƠ CẦU THỦ EA SPORTS FC 26 CỦA LƯỢT TRƯỚC (giữ nguyên CLB, Vị trí/FC IQ Role, OVR, POT, XP, 6 chỉ số PAC/SHO/PAS/DRI/DEF/PHY, Sharpness, PlayStyles+, Hype, Fan, Manager Rating, Giá trị chuyển nhượng, Lương tuần, Số dư tài khoản €, Tài sản sở hữu, Thống kê mùa giải, Tình cảm/Hẹn hò, Gia đình/Hậu phương & Quan hệ nổi bật; chỉ cập nhật những mục thực tế thay đổi trong lượt mới):'
+            : flavor === 'webnovel'
+              ? 'TRẠNG THÁI HỒ SƠ TÁC GIẢ & SÁNG TÁC KHỞI ĐIỂM CỦA LƯỢT TRƯỚC (giữ nguyên Tác giả, Bút danh, Nền tảng, Tác phẩm tiêu biểu, Thu nhập tích lũy ¥ tệ, Số dư khả dụng ¥ tệ, Tài sản sở hữu, Quan hệ & Hẹn hò ngoài đời, Tiểu thuyết đang viết, Nhân vật chính/phụ & Ghi chú phục bút; nếu kết thúc sách cũ và mở sách mới thì chỉ đặt lại nhân vật phụ & ghi chú cho sách mới, KHÔNG xóa Số dư/Tài sản/Quan hệ; chỉ cập nhật những mục thực tế thay đổi trong lượt mới):'
+              : flavor === 'pokemon'
             ? 'TRẠNG THÁI MÁY POKÉDEX ROTOM CỦA LƯỢT TRƯỚC (giữ nguyên toàn bộ Đội hình 6 con, Kho PC, Pokédex, Huy Hiệu, Ruy Băng, Tín chỉ, Túi đồ & Bạn Bè; chỉ cập nhật những mục thay đổi như HP/EXP/Lv/Tiến hóa/Pokémon mới bắt/Tiền ₽/Địa điểm):'
             : flavor === 'hong_kong'
               ? 'TRẠNG THÁI HỒ SƠ GIANG HỒ HỒNG KÔNG CỦA LƯỢT TRƯỚC (giữ nguyên Thứ bậc Xã đoàn, Uy danh, Nghĩa khí, Địa bàn, Sản nghiệp, Tiền mặt HK$, Huynh đệ thân tín, Quan hệ các xã đoàn & mức cảnh báo O记 / ICAC còn hiệu lực; chỉ cập nhật những mục thay đổi thực tế trong lượt mới):'
@@ -8410,6 +8537,126 @@ export function buildMvuSystemPromptDirective(options: {
         JSON.stringify(promptSafePrevMvu),
       ].join('\n')
     : 'Lượt này là khởi đầu (chưa có MVU cũ): hãy khởi tạo đầy đủ các mục gọn nhẹ, chuẩn xác dựa sát vào hồ sơ nhân vật và chính văn mở màn bạn vừa viết.';
+
+  if (flavor === 'webnovel') {
+    const activeMeta =
+      previousMvu?.webnovel || createDefaultWebnovelMeta(webnovelProfile);
+    const activeAssistant = getWebnovelAssistantMeta(
+      activeMeta.assistantId || webnovelProfile?.assistantId,
+    );
+    const activeStylePkg = getWebnovelStylePackage(
+      activeMeta.styleId || webnovelProfile?.styleId,
+    );
+
+    const webnovelSchema = {
+      destiny: {
+        name: activeMeta.protagonist.penName || mcLabel,
+        title: `Tác giả ${activeMeta.platform.contractPlatform}`,
+        realm: activeMeta.platform.workRating,
+        aptitude: activeMeta.novel.genre,
+        bodyStatus: `${activeMeta.protagonist.gender}, ${activeMeta.protagonist.age} tuổi`,
+        faction: activeMeta.platform.contractPlatform,
+        location: activeMeta.narrative.currentTime,
+      },
+      vitals: {
+        hp: { current: 100, max: 100 },
+        condition: activeMeta.narrative.title,
+        currency: `Khả dụng ¥${(activeMeta.cashBalance ?? 2000).toLocaleString('en-US')} · Tích lũy ¥${activeMeta.platform.totalIncome.toLocaleString('en-US')} tệ`,
+        reputation: activeMeta.platform.readerHype,
+      },
+      techniques: [],
+      inventory: [],
+      relations: [
+        {
+          name: 'Mật Ong (Biên tập viên phụ trách)',
+          kind: 'Biên tập viên',
+          faction: activeMeta.platform.contractPlatform,
+          attitude: 'Tsundere · Khắt khe nhưng âm thầm nâng đỡ',
+          affinity: 38,
+          statusNote:
+            'Liên hệ qua WeChat; chú ý số đếm <10, hay trích nhầm danh ngôn nhưng số liệu của tác giả chuẩn 100%.',
+        },
+      ],
+      webnovel: {
+        assistantId: activeAssistant.id,
+        styleId: activeStylePkg.id,
+        cashBalance: activeMeta.cashBalance ?? 2000,
+        assets: activeMeta.assets || 'Phòng trọ thuê · Laptop làm việc',
+        relationships:
+          activeMeta.relationships ||
+          'Độc thân · Chưa có mối quan hệ thân mật ngoài đời',
+        narrative: {
+          title: 'Tiêu đề ngắn gọn lượt này',
+          lead: 'Câu lời dẫn ngắn dưới 20 chữ tóm tắt nhịp lượt này',
+          currentTime: 'YYYY-MM-DD Thứ X HH:mm (tịnh tiến hợp lý theo diễn biến)',
+          assistantHint: `Gợi ý hành động <= 30 chữ từ ${activeAssistant.name}`,
+        },
+        protagonist: {
+          fullName: activeMeta.protagonist.fullName,
+          penName: activeMeta.protagonist.penName,
+          gender: activeMeta.protagonist.gender,
+          age: activeMeta.protagonist.age,
+          appearance: activeMeta.protagonist.appearance,
+        },
+        platform: {
+          featuredWorks: activeMeta.platform.featuredWorks,
+          contractPlatform: activeMeta.platform.contractPlatform,
+          contractType: activeMeta.platform.contractType,
+          totalIncome: activeMeta.platform.totalIncome,
+          workRating: activeMeta.platform.workRating,
+          readerHype: activeMeta.platform.readerHype,
+        },
+        novel: {
+          title: activeMeta.novel.title,
+          genre: activeMeta.novel.genre,
+          progress: 'Khoảng X vạn chữ / Chương X',
+          tags: activeMeta.novel.tags,
+          outline: activeMeta.novel.outline,
+          mainCharacters: activeMeta.novel.mainCharacters,
+          supportingCharacters: activeMeta.novel.supportingCharacters,
+          notes: activeMeta.novel.notes,
+        },
+      },
+    };
+
+    return [
+      '[WORLD SETTING & CORE LORE — THEO ĐUỔI ƯỚC MƠ TẠI KHỞI ĐIỂM 1.3 (VĂN HỌC MẠNG)]',
+      'BẮT BUỘC TUYỆT ĐỐI CHO THẾ GIỚI TÁC GIẢ VĂN HỌC MẠNG TRUNG QUỐC (CẤM RÒ RỈ DỮ LIỆU CỔ TRANG / BÓNG ĐÁ / SHOWBIZ KHÁC):',
+      `1. KIẾN TRÚC BA TRẠNG THÁI: Tầng Hiện Thực (ngôi thứ ba dùng "${activeMeta.protagonist.penName}" / "${activeMeta.protagonist.fullName}", tối đa 5 câu tự sự chuyển cảnh; khi {{user}} ra ngoài giải trí, đi bar/club, sự kiện IP/showbiz, hẹn hò hoặc giao lưu thượng lưu thì AI chủ động triển khai cảnh cùng nhân vật C-biz/siêu mẫu/blogger/thiên kim đời thật theo MỤC 6, cấm chế tên giả), Tầng Tiểu Thuyết (chính văn tác phẩm "${activeMeta.novel.title}", tác giả không tự xuyên vào), và Trạng Thái Thảo Luận (<fate_ui>: :::${activeAssistant.blockTag} dùng ${activeAssistant.speakerPrefix} & {Tôi|}, :::wechat, :::notification, :::bank, :::contract, :::forum dùng {Lầu|}, :::weibo, :::dashboard).`,
+      `2. GÓI VĂN PHONG ĐANG KÍCH HOẠT: **${activeStylePkg.label}** (${activeStylePkg.authorName}). Áp dụng đúng giọng văn và 8 Module Sáng Tác khi viết chính văn tiểu thuyết.`,
+      '3. KỶ LUẬT SỐ LIỆU & TÀI CHÍNH ĐỜI THỰC: Tuân thủ giai đoạn Khởi Động Lạnh 50.000 chữ, độ trễ kết toán nhuận bút tháng sau mới cộng vào `platform.totalIncome` (tổng thu nhập tích lũy ¥ tệ). Phân biệt rõ với `cashBalance` (số dư khả dụng thực tế trong thẻ/Alipay tăng khi nhận tiền và giảm khi chi tiêu/mua sắm), `assets` (nhà cửa, xe cộ, đồng hồ, tài sản IP/cổ phần thực tế) và `relationships` (tình trạng tình cảm, hẹn hò & nhân vật thân thiết đời thực + thiện cảm). Chỉ giữ tối đa 8 mục trong `notes`, thời gian `currentTime` tịnh tiến hợp lý.',
+      '',
+      '[SYSTEM INSTRUCTION — MVU & BẢNG HỒ SƠ TÁC GIẢ KHỞI ĐIỂM HUD (16 DÒNG)]',
+      'SAU KHI VIẾT XONG TOÀN BỘ CHÍNH VĂN (đã đóng </content> nếu có dùng thẻ <content>), VÀ NGAY TRƯỚC THẺ `<mvu_state>` & `<lk_choices>`, AI BẮT BUỘC PHẢI XUẤT CHÍNH XÁC BẢNG TRẠNG THÁI VĂN BẢN THUẦN 16 DÒNG DƯỚI ĐÂY (KHÔNG ĐƯỢC BỎ SÓT DÒNG NÀO, ĐẶC BIỆT LÀ 2 DÒNG 🏦 & ❤️). TUYỆT ĐỐI KHÔNG bọc bảng này bằng ```markdown, ```text hay cặp dấu ```:',
+      '✍️ [KHỞI ĐIỂM · HỒ SƠ TÁC GIẢ & SÁNG TÁC HUD]',
+      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+      '📅 Thời gian: [YYYY-MM-DD Thứ X HH:mm]',
+      '📌 Tiêu đề lượt: [Tiêu đề ngắn] | 💬 Lời dẫn: [Câu ngắn <20 chữ]',
+      '👤 Tác giả: [Bút danh] ([Họ tên] · [Giới tính], [Tuổi] tuổi)',
+      '🏢 Nền tảng: [Tên nền tảng] | 📝 Hợp đồng: [Hình thức & điều kiện]',
+      '💰 Thu nhập tích lũy: ¥[Số tiền] tệ',
+      '🏦 Số dư khả dụng: ¥[Số tiền] tệ | 💎 Tài sản: [Nhà cửa, xe cộ, đồng hồ, tài sản nổi bật...]',
+      '❤️ Quan hệ & Hẹn hò: [Tình trạng tình cảm / nhân vật thân thiết đời thực + thiện cảm]',
+      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+      '📖 Tiểu thuyết: [Tên tiểu thuyết] ([Thể loại])',
+      '📊 Tiến độ: [Khoảng X vạn chữ / Chương X]',
+      '🏅 Đánh giá: [Hạng S/A/B/C/D · Lý do]',
+      '🔥 Sức hút độc giả: [Mô tả + số liệu đặt mua/sưu tầm thực tế]',
+      '🏷️ Thẻ: [Danh sách thẻ phân loại]',
+      '🎭 Nhân vật chính truyện: [Tên & thiết lập cốt lõi]',
+      '👥 Nhân vật phụ & Ghi chú: [Tóm tắt nhân vật phụ / phục bút đang treo]',
+      `💡 Gợi ý trợ lý (${activeAssistant.name}): [Gợi ý hành động <=30 chữ]`,
+      '',
+      '[ĐỒNG BỘ BẮT BUỘC VỚI <mvu_state> NGAY SAU BẢNG HUD]',
+      '- Ngay dưới bảng HUD 16 dòng trên (và trước `<lk_choices>`), xuất ĐÚNG 1 khối `<mvu_state>{...}</mvu_state>` chứa JSON thuần hợp lệ đồng bộ 100% `cashBalance`, `assets`, `relationships` cùng 4 nhóm `narrative`, `protagonist`, `platform`, `novel` khớp tuyệt đối với bảng HUD và chính văn lượt này.',
+      '- Nếu kết thúc sách cũ và mở sách mới: lưu sách cũ vào `platform.featuredWorks`, đặt lại `novel.supportingCharacters` & `novel.notes` cho sách mới, nhưng GIỮ NGUYÊN `cashBalance`, `assets`, `relationships`.',
+      prevBlock,
+      'Định dạng JSON BẮT BUỘC bên trong <mvu_state>...</mvu_state>:',
+      '<mvu_state>',
+      JSON.stringify(webnovelSchema, null, 0),
+      '</mvu_state>',
+    ].join('\n');
+  }
 
   if (flavor === 'different_life') {
     return buildDifferentLifeMvuPromptDirective({
@@ -9084,7 +9331,7 @@ export function buildMvuSystemPromptDirective(options: {
         hp: { current: 96, max: 100 },
         qi: { current: 90, max: 100 },
         condition: 'Phong độ Tốt (+1)',
-        currency: '€35K/tuần',
+        currency: 'Số dư €45,000 · €35K/tuần',
         reputation: 'Hype 42% · 180K Fan',
       },
       techniques: [],
@@ -9122,6 +9369,8 @@ export function buildMvuSystemPromptDirective(options: {
         squadRoleStatus: 'Xoay tua',
         marketValueEurM: 14.5,
         weeklyWageEurK: 35,
+        cashBalance: 45000,
+        assets: 'Căn hộ hiện đại gần trung tâm huấn luyện CLB',
         seasonStats: { matches: 2, goals: 1, assists: 1, avgRating: 7.4 },
         romanticStatus: 'Độc thân (hoặc đang tìm hiểu / hẹn hò với ...)',
         romanticPartner: '',
@@ -9152,10 +9401,10 @@ export function buildMvuSystemPromptDirective(options: {
       '[WORLD SETTING & CORE LORE — EA SPORTS FC 26: WORLD FOOTBALL & SHOWBIZ CAREER]',
       'BẮT BUỘC TUYỆT ĐỐI CHO THẾ GIỚI BÓNG ĐÁ CHUYÊN NGHIỆP EA SPORTS FC 26 (CẤM RÒ RỈ DỮ LIỆU CỔ TRANG / KIẾM HIỆP / SHOWBIZ KHÁC):',
       '1. TÍNH CHÂN THỰC TUYỆT ĐỐI (NO FAKE NAMES): Bắt buộc dùng tên cầu thủ, HLV, chủ tịch, siêu cò (Jorge Mendes, Pini Zahavi, Rafaela Pimenta...) và nhà báo chuyển nhượng (Fabrizio Romano, David Ornstein, Matteo Moretto...) ĐỜI THẬT đang hoạt động ở giai đoạn 2025–2026 tại Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League, World Cup 2026 (48 đội) & ĐTQG (bao gồm cả Việt Nam / Châu Á). TUYỆT ĐỐI CẤM tự bịa tên cầu thủ/HLV giả nếu không phải MC hoặc nhân vật gốc trong hồ sơ người chơi.',
-      '2. HỆ THỐNG CHỈ SỐ & NHỊP SỰ NGHIỆP FC 26: Vận hành đồng bộ OVR, Potential (POT), 6 chỉ số PAC · SHO · PAS · DRI · DEF · PHY, XP lên cấp, Phong độ (Sharpness), PlayStyles / PlayStyles+, Vai trò chiến thuật FC IQ (Role+ / Role++), Match Rating (1.0–10.0), Độ Nổi (Hype %), Lòng tin HLV (Manager Rating %), Giá trị chuyển nhượng (€M) & Lương tuần (€K/tuần), cùng đời sống thượng lưu / Showbiz / tài trợ thương hiệu (Nike, Adidas, Puma, LV, Dior...).',
+      '2. HỆ THỐNG CHỈ SỐ & NHỊP SỰ NGHIỆP FC 26: Vận hành đồng bộ OVR, Potential (POT), 6 chỉ số PAC · SHO · PAS · DRI · DEF · PHY, XP lên cấp, Phong độ (Sharpness), PlayStyles / PlayStyles+, Vai trò chiến thuật FC IQ (Role+ / Role++), Match Rating (1.0–10.0), Độ Nổi (Hype %), Lòng tin HLV (Manager Rating %), Giá trị chuyển nhượng (€M), Lương tuần (€K/tuần), Số dư tài khoản thực tế (€ `cashBalance`) & Tài sản sở hữu (`assets`: biệt thự, siêu xe, đồng hồ, đầu tư thương hiệu, hợp đồng tài trợ Nike/Adidas/LV...), cùng đời sống thượng lưu / Showbiz.',
       '',
-      '[SYSTEM INSTRUCTION — MVU & FC 26 PLAYER STATUS CARD]',
-      'SAU KHI VIẾT XONG TOÀN BỘ CHÍNH VĂN (đã đóng </content> nếu có dùng thẻ <content>), VÀ NGAY TRƯỚC THẺ `<mvu_state>` & `<lk_choices>`, AI BẮT BUỘC PHẢI XUẤT CHÍNH XÁC BẢNG TRẠNG THÁI 13 DÒNG SAU ĐÂY DƯỚI DẠNG VĂN BẢN THUẦN TỪNG DÒNG (KHÔNG ĐƯỢC BỎ SÓT BẤT KỲ DÒNG NÀO, ĐẶC BIỆT LÀ 3 DÒNG CUỐI ❤️ / 🏠 / 🤝). TUYỆT ĐỐI KHÔNG bọc bảng trạng thái này bằng ```markdown, ```text hay cặp dấu ```:',
+      '[SYSTEM INSTRUCTION — MVU & FC 26 PLAYER STATUS CARD (14 DÒNG)]',
+      'SAU KHI VIẾT XONG TOÀN BỘ CHÍNH VĂN (đã đóng </content> nếu có dùng thẻ <content>), VÀ NGAY TRƯỚC THẺ `<mvu_state>` & `<lk_choices>`, AI BẮT BUỘC PHẢI XUẤT CHÍNH XÁC BẢNG TRẠNG THÁI 14 DÒNG SAU ĐÂY DƯỚI DẠNG VĂN BẢN THUẦN TỪNG DÒNG (KHÔNG ĐƯỢC BỎ SÓT BẤT KỲ DÒNG NÀO, ĐẶC BIỆT LÀ DÒNG 🏦 SỐ DƯ/TÀI SẢN VÀ 3 DÒNG CUỐI ❤️ / 🏠 / 🤝). TUYỆT ĐỐI KHÔNG bọc bảng trạng thái này bằng ```markdown, ```text hay cặp dấu ```:',
       '⚽ [EA FC 26 · PLAYER CAREER HUD]',
       '🏟️ CLB: [Tên CLB] | 🎯 Vị trí: [Vị trí (FC IQ Role)]',
       '📅 Thời gian: [Ngày/Tháng/Năm] | 🏆 Mùa giải: [Mùa]',
@@ -9166,13 +9415,14 @@ export function buildMvuSystemPromptDirective(options: {
       '🌐 Điểm Sốt (Hype): [XX]% (+/-X%) | 👥 Fan: [Số lượng]',
       '👔 Lòng tin HLV (Manager Rating): [XX]% ([Trạng thái: Đá chính / Dự bị / Xoay tua])',
       '💰 Giá trị thị trường: €[X]M | 💵 Lương tuần: €[X]K/tuần',
+      '🏦 Số dư tài khoản: €[Số tiền] | 💎 Tài sản: [Danh sách biệt thự, siêu xe, đồng hồ, hợp đồng tài trợ...]',
       '📊 Thống kê mùa giải: [X] Trận | [X] Bàn | [X] Kiến tạo | Avg Rating: [X.X]',
       '❤️ Tình cảm / Hẹn hò: [Trạng thái hiện tại - VD: Độc thân / Đang hẹn hò với...] | Độ thân mật: [XX]%',
-      '🏠 Gia đình & Hậu phương: [Tình hình bố mẹ, nơi ở hoặc tài sản nổi bật nếu có]',
+      '🏠 Gia đình & Hậu phương: [Tình hình bố mẹ, nơi ở hoặc hậu phương gia đình]',
       '🤝 Quan hệ nổi bật: [Tên cầu thủ/HLV/Agent/Crush] ([Vai trò/Mối quan hệ] - Độ thiện cảm: [XX]%)',
       '',
       '[ĐỒNG BỘ BẮT BUỘC VỚI <mvu_state> NGAY SAU BẢNG HUD]',
-      '- Ngay phía dưới bảng HUD 13 dòng trên (và trước `<lk_choices>`), xuất ĐÚNG 1 khối `<mvu_state>{...}</mvu_state>` chứa JSON thuần hợp lệ đồng bộ 100% từng con số, CLB, chỉ số, Hype, Manager Rating, Market Value, Thống kê mùa giải, Tình cảm (`romanticStatus`/`romanticIntimacyPct`), Gia đình/Hậu phương (`familyBackground`/`residenceAndAssets`) và Quan hệ nổi bật (`featuredRelationships` & `relations`) khớp tuyệt đối với bảng HUD 13 dòng và chính văn lượt này.',
+      '- Ngay phía dưới bảng HUD 14 dòng trên (và trước `<lk_choices>`), xuất ĐÚNG 1 khối `<mvu_state>{...}</mvu_state>` chứa JSON thuần hợp lệ đồng bộ 100% từng con số, CLB, chỉ số, Hype, Manager Rating, Market Value, `cashBalance`, `assets`, Thống kê mùa giải, Tình cảm (`romanticStatus`/`romanticIntimacyPct`), Gia đình/Hậu phương (`familyBackground`/`residenceAndAssets`) và Quan hệ nổi bật (`featuredRelationships` & `relations`) khớp tuyệt đối với bảng HUD 14 dòng và chính văn lượt này.',
       '- CHỈ phản ánh thông tin thực sự diễn ra trong chính văn & thiết lập hiện tại. Cấm bịa trận thắng/bàn thắng chưa đá.',
       prevBlock,
       'Định dạng JSON BẮT BUỘC bên trong <mvu_state>...</mvu_state>:',
@@ -10496,6 +10746,17 @@ export function seedInitialMvuFromWorldSetup(params: {
       faction: fallbackFootballMeta.club,
       location: fallbackFootballMeta.club,
     };
+  } else if (flavor === 'webnovel' && !snapshot.webnovel) {
+    const wnProfile = payload.webnovelProfile || world.webnovelProfile;
+    const wnClock = payload.startClock
+      ? `${payload.startClock.year}-${String(payload.startClock.month).padStart(2, '0')}-${String(payload.startClock.day).padStart(2, '0')} ${String(payload.startClock.hour).padStart(2, '0')}:${String(payload.startClock.minute).padStart(2, '0')}`
+      : startClockLabel || '2024-09-01 Chủ nhật 20:00';
+    const wnMeta = createDefaultWebnovelMeta(wnProfile, wnClock);
+    const syncedWn = syncWebnovelSnapshotFromMeta(wnMeta, snapshot, mcName);
+    snapshot.webnovel = syncedWn.webnovel;
+    snapshot.destiny = syncedWn.destiny;
+    snapshot.vitals = syncedWn.vitals;
+    snapshot.relations = syncedWn.relations;
   } else if (flavor === 'pokemon' && payload.pokemonStarter && !snapshot.pokemon) {
     snapshot.pokemon = buildStarterPokemonMetaFromProfile(payload.pokemonStarter);
   }

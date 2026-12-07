@@ -13,6 +13,7 @@ export type WorldGenreId =
   | 'different_life'
   | 'showbiz'
   | 'football'
+  | 'webnovel'
   | 'hong_kong'
   | 'esports'
   | 'hunter_jujutsu'
@@ -3841,6 +3842,8 @@ export interface MvuSnapshot {
   cyberpunk?: MvuCyberpunkMeta;
   /** Dữ liệu mở rộng dành riêng cho Sự Nghiệp Cầu Thủ — EA SPORTS FC 26 Career MVU */
   football?: MvuFootballMeta;
+  /** Dữ liệu mở rộng dành riêng cho Tác Giả Văn Học Mạng — Theo Đuổi Ước Mơ Tại Khởi Điểm 1.3 MVU */
+  webnovel?: MvuWebnovelMeta;
   /** Ảnh chân dung hồ sơ nhân vật chính (DataURL đã nén gọn ~320x380px, URL trực tiếp, hoặc mã ảnh phiên chơi) */
   portraitImage?: string;
   /** Internal tombstones of normalized keys manually deleted by the player so history merge never resurrects them. */
@@ -3894,6 +3897,8 @@ export interface MvuFootballMeta {
   squadRoleStatus: string;
   marketValueEurM: number;
   weeklyWageEurK: number;
+  cashBalance: number;
+  assets: string;
   seasonStats: MvuFootballSeasonStats;
   romanticStatus: string;
   romanticPartner?: string;
@@ -3902,6 +3907,82 @@ export interface MvuFootballMeta {
   residenceAndAssets: string;
   featuredRelationships: MvuFootballRelationship[];
   headline?: string;
+}
+
+export type WebnovelAssistantId = 'zhagao' | 'tangyuan';
+
+export type WebnovelStyleId = 'maoni' | 'hanhan' | 'maboyong' | 'liuzhenyun';
+
+export type WebnovelPlatformName =
+  | 'Khởi Điểm Trung Văn Võng'
+  | 'Khởi Điểm Nữ Sinh Võng'
+  | 'Tấn Giang Văn Học Thành'
+  | 'Túng Hoành Trung Văn Võng'
+  | 'Phi Lư Tiểu Thuyết'
+  | 'Phiên Xoay Tiểu Thuyết'
+  | 'Thất Miêu Tiểu Thuyết';
+
+export interface WebnovelProfile {
+  fullName: string;
+  penName: string;
+  gender: string;
+  age: number;
+  appearance: string;
+  platform: WebnovelPlatformName;
+  novelTitle: string;
+  novelGenre: string;
+  novelTags: string[];
+  novelOutline: string;
+  novelMainCharacters: string;
+  assistantId: WebnovelAssistantId;
+  styleId: WebnovelStyleId;
+}
+
+export interface MvuWebnovelNarrative {
+  title: string;
+  lead: string;
+  currentTime: string;
+  assistantHint: string;
+}
+
+export interface MvuWebnovelProtagonist {
+  fullName: string;
+  penName: string;
+  gender: string;
+  age: number;
+  appearance: string;
+}
+
+export interface MvuWebnovelPlatform {
+  featuredWorks: Record<string, string>;
+  contractPlatform: string;
+  contractType: string;
+  totalIncome: number;
+  workRating: string;
+  readerHype: string;
+}
+
+export interface MvuWebnovelNovel {
+  title: string;
+  genre: string;
+  progress: string;
+  tags: string[];
+  outline: string;
+  mainCharacters: Record<string, string>;
+  supportingCharacters: Record<string, string>;
+  notes: Record<string, string>;
+}
+
+export interface MvuWebnovelMeta {
+  assistantId?: WebnovelAssistantId;
+  styleId?: WebnovelStyleId;
+  cashBalance: number;
+  assets: string;
+  relationships: string;
+  narrative: MvuWebnovelNarrative;
+  protagonist: MvuWebnovelProtagonist;
+  platform: MvuWebnovelPlatform;
+  novel: MvuWebnovelNovel;
 }
 
 export type CyberpunkOriginId =
@@ -4496,6 +4577,7 @@ export interface WorldInfo {
   apocalypseProfile?: ApocalypseCharacterProfile;
   differentLifeProfile?: DifferentLifeProfile;
   cyberpunkProfile?: CyberpunkProfile;
+  webnovelProfile?: WebnovelProfile;
   douluoEra?: DouluoEraId;
 }
 
@@ -4557,6 +4639,7 @@ export interface WorldSetupPayload {
   apocalypseProfile?: ApocalypseCharacterProfile;
   differentLifeProfile?: DifferentLifeProfile;
   cyberpunkProfile?: CyberpunkProfile;
+  webnovelProfile?: WebnovelProfile;
   douluoEra?: DouluoEraId;
 }
 

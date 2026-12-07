@@ -106,6 +106,7 @@ import { DouluoMvu } from './DouluoMvu';
 import { DifferentLifeMvu } from './DifferentLifeMvu';
 import { CyberpunkMvu } from './CyberpunkMvu';
 import { FootballCareerMvu } from './FootballCareerMvu';
+import { WebnovelCareerMvu } from './WebnovelCareerMvu';
 import { ResolvedAvatarImage } from './ResolvedAvatarImage';
 import { MvuPortraitPickerModal } from './MvuPortraitPickerModal';
 import {
@@ -1779,6 +1780,23 @@ export function MvuPanelModal({
   if (flavor === 'football') {
     return createPortal(
       <FootballCareerMvu
+        snapshot={snapshot}
+        mcName={displayName}
+        mcAvatarData={mcAvatarData}
+        storyDateLabel={storyDateLabel}
+        currentPageIndex={currentPageIndex}
+        sourcePageIndex={sourcePageIndex}
+        isLiveStream={isLiveStream}
+        onClose={onClose}
+        onInjectAction={onInjectAction}
+      />,
+      document.body,
+    );
+  }
+
+  if (flavor === 'webnovel') {
+    return createPortal(
+      <WebnovelCareerMvu
         snapshot={snapshot}
         mcName={displayName}
         mcAvatarData={mcAvatarData}
