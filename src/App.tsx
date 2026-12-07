@@ -110,6 +110,7 @@ import { formatDifferentLifeEnrollmentPrompt } from './data/differentLifeBuiltIn
 import { createInitialDifferentLifeMvuSnapshot } from './utils/differentLifeMvuHelper';
 import { formatCyberpunkLaunchPrompt } from './data/cyberpunkBuiltInLorebook';
 import { createInitialCyberpunkMvuSnapshot } from './utils/cyberpunkMvuHelper';
+import { mergeWithFootballBuiltInLorebook } from './data/footballBuiltInLorebook';
 import {
   AVATAR_COMFYUI_TIMEOUT_MS,
   AVATAR_SEEDREAM_TIMEOUT_MS,
@@ -7762,7 +7763,11 @@ export default function App() {
             payload.lorebook,
             payload.genre,
           );
-          return filteredLore.length > 0 ? { lorebook: filteredLore } : {};
+          const effectiveLore =
+            payload.genre === 'football'
+              ? mergeWithFootballBuiltInLorebook(filteredLore)
+              : filteredLore;
+          return effectiveLore.length > 0 ? { lorebook: effectiveLore } : {};
         })(),
         ...(payload.pokemonStarter
           ? { pokemonStarter: payload.pokemonStarter }
@@ -9188,6 +9193,10 @@ export default function App() {
           rawRootWorld?.lorebook,
           resolvedGenre,
         );
+        const normalizedImportedLorebook =
+          resolvedGenre === 'football'
+            ? mergeWithFootballBuiltInLorebook(filteredImportedLorebook)
+            : filteredImportedLorebook;
 
         const nextPlayer: PlayerInfo =
           root.player && typeof root.player === 'object'
@@ -9203,8 +9212,8 @@ export default function App() {
               ...rawRootWorld,
               ...(resolvedGenre ? { genre: resolvedGenre } : {}),
               lorebook:
-                filteredImportedLorebook.length > 0
-                  ? filteredImportedLorebook
+                normalizedImportedLorebook.length > 0
+                  ? normalizedImportedLorebook
                   : undefined,
             }
           : {
@@ -9212,10 +9221,15 @@ export default function App() {
               name:
                 resolvedGenre === 'showbiz'
                   ? 'Showbiz Hiện đại'
-                  : resolvedGenre === 'dong_kinh'
-                    ? 'Đông Kinh Mộng Hoa Lục'
-                    : fresh.world.name,
+                  : resolvedGenre === 'football'
+                    ? 'EA SPORTS FC 26 Career'
+                    : resolvedGenre === 'dong_kinh'
+                      ? 'Đông Kinh Mộng Hoa Lục'
+                      : fresh.world.name,
               ...(resolvedGenre ? { genre: resolvedGenre } : {}),
+              ...(normalizedImportedLorebook.length > 0
+                ? { lorebook: normalizedImportedLorebook }
+                : {}),
             };
         const nextConfig =
           root.config && typeof root.config === 'object'

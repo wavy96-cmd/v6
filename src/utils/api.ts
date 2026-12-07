@@ -55,6 +55,7 @@ import { mergeWithCourtIntrigueBuiltInLorebook } from '../data/courtIntrigueBuil
 import { mergeWithDongKinhBuiltInLorebook } from '../data/dongKinhBuiltInLorebook';
 import { mergeWithHunterJujutsuBuiltInLorebook } from '../data/hunterJujutsuBuiltInLorebook';
 import { mergeWithShowbizBuiltInLorebook } from '../data/showbizBuiltInLorebook';
+import { mergeWithFootballBuiltInLorebook } from '../data/footballBuiltInLorebook';
 import {
   buildApocalypseProfilePromptBlock,
   buildApocalypseSubModePromptBlock,
@@ -2137,9 +2138,11 @@ export function buildMessagesPayload(
                               })()
                             : state.world?.genre === 'scifi'
                               ? mergeWithCyberpunkBuiltInLorebook(rawWorldLorebookEntries)
-                              : rawWorldLorebookEntries.length > 0
-                                ? rawWorldLorebookEntries
-                                : undefined;
+                              : state.world?.genre === 'football'
+                                ? mergeWithFootballBuiltInLorebook(rawWorldLorebookEntries)
+                                : rawWorldLorebookEntries.length > 0
+                                  ? rawWorldLorebookEntries
+                                  : undefined;
   if (state.world?.genre === 'pokemon' && state.world.pokemonStarter) {
     const ps = state.world.pokemonStarter;
     const starterLevel = clampPokemonLevel(ps.starterLevel, 5);
@@ -3983,6 +3986,11 @@ function buildContinueFragmentMessages(
     ...(mvuEligibility.eligible && mvuEligibility.flavor === 'pokemon'
       ? [
           '5. Khi xuất `<mvu_state>` Pokémon: giữ đúng `level` đã thiết lập (không hạ về Lv. 5) và đảm bảo `moves` chuẩn nguyên tác Gen 1–9 khớp loài, hệ và cấp độ (cấm chiêu sơ cấp như Bite/Tackle/Scratch ở Pokémon Lv. 25+).',
+        ]
+      : []),
+    ...(mvuEligibility.eligible && mvuEligibility.flavor === 'football'
+      ? [
+          '5. Khi kết thúc lượt EA SPORTS FC 26: BẮT BUỘC xuất đủ 13 dòng markdown code block `⚽ [EA FC 26 · PLAYER CAREER HUD]` (đủ cả 3 dòng cuối ❤️ Tình cảm / Hẹn hò, 🏠 Gia đình & Hậu phương, 🤝 Quan hệ nổi bật) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
         ]
       : []),
     ...(isShowbizWorldForLyricPacing(state, mvuEligibility) ||
@@ -20569,6 +20577,7 @@ const VALID_WORLD_GENRES = new Set<WorldGenreId>([
   'urban',
   'fantasy',
   'scifi',
+  'football',
 ]);
 
 const VALID_DRAMA_LEVELS = new Set<DramaLevel>(['chill', 'balanced', 'intense']);
@@ -20628,7 +20637,9 @@ export async function generateWorldSetupWithAi(options: {
                       ? mergeWithDifferentLifeBuiltInLorebook(filteredSetupLorebook)
                       : preferredGenre === 'scifi'
                         ? mergeWithCyberpunkBuiltInLorebook(filteredSetupLorebook)
-                        : filteredSetupLorebook;
+                        : preferredGenre === 'football'
+                          ? mergeWithFootballBuiltInLorebook(filteredSetupLorebook)
+                          : filteredSetupLorebook;
   const lorebookPayload = buildLorebookWorldSetupBlock(effectiveSetupLorebook);
   const hasLorebook = lorebookPayload.includedCount > 0;
   const rawCleanIdea = (idea || '').trim().slice(0, WORLD_SETUP_IDEA_MAX_CHARS);
@@ -20676,6 +20687,8 @@ export async function generateWorldSetupWithAi(options: {
     fantasy: 'Kỳ ảo / Giả tưởng (fantasy)',
     scifi:
       'Khoa Học Viễn Tưởng · Cyberpunk 2099 — Siêu đô thị thẳng đứng Tân Cửu Long (Tầng Mây / Tầng Phố Neon / Tầng Cống Ngầm), cấy ghép Cyberware, hack mạng Netrunning, hợp đồng Fixer, 5 Đại Tập Đoàn (Aether Corp, BioSyn, Kurosawa Heavy, Nexus Net, OmniBank) và ngưỡng Loạn Thần Cyber (scifi)',
+    football:
+      'EA SPORTS FC 26: World Football & Showbiz Career — sự nghiệp cầu thủ bóng đá chuyên nghiệp 2026 tại Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League, World Cup 2026 & ĐTQG; dùng 100% cầu thủ/HLV/agent/nhà báo đời thật, OVR/POT, 6 chỉ số FC 26, PlayStyles+, FC IQ Roles, Hype & Showbiz thượng lưu (football)',
   };
 
   const isDetailedPrompt = cleanIdea.length >= 260 || hasLorebook;
@@ -20733,7 +20746,7 @@ export async function generateWorldSetupWithAi(options: {
     '\nHãy trả về JSON đúng cấu trúc sau:\n' +
     '{\n' +
     '  "worldName": "Tên thế giới / phiên chơi gợi cảm hứng, bám sát tên gọi trong thiết lập & Lorebook nếu có",\n' +
-    '  "genre": "different_life | slice_of_life | showbiz | hong_kong | esports | hunter_jujutsu | court_intrigue | dong_kinh | ancient | xianxia | xuanhuan | one_piece | pokemon | apocalypse | urban | fantasy | scifi",\n' +
+    '  "genre": "different_life | slice_of_life | showbiz | football | hong_kong | esports | hunter_jujutsu | court_intrigue | dong_kinh | ancient | xianxia | xuanhuan | one_piece | pokemon | apocalypse | urban | fantasy | scifi",\n' +
     `  "setting": "${settingGuidance}",\n` +
     `  "rules": "${rulesGuidance}",\n` +
     '  "atmosphere": "Không khí, ánh sáng và tông màu chủ đạo (1-3 câu giàu sắc thái)",\n' +
@@ -20858,6 +20871,7 @@ export async function generateWorldSetupWithAi(options: {
       urban: 2025,
       fantasy: 1482,
       scifi: 2099,
+      football: 2026,
     };
     const defaultYear = defaultYearByGenre[genre] ?? 2025;
     const year = clampInt(clk.year, 1, 9999, defaultYear);

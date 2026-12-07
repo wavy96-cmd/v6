@@ -92,11 +92,18 @@ import type {
   MvuDongKinhMeta,
   MvuDouluoMeta,
   MvuEsportsMeta,
+  MvuFootballMeta,
   MvuHongKongMeta,
   MvuHunterMeta,
   MvuPokemonMeta,
   PokemonStarterProfile,
 } from '../types/ark';
+import {
+  createDefaultFootballMeta,
+  mergeMvuFootballMeta,
+  parseFootballCareerHudFromText,
+  sanitizeMvuFootballMeta,
+} from './footballMvuHelper';
 import {
   buildStarterPokemonMetaFromProfile,
   enforceStarterPokemonLevelOnInitialMeta,
@@ -190,7 +197,8 @@ export type MvuGenreFlavor =
   | 'apocalypse'
   | 'douluo'
   | 'different_life'
-  | 'cyberpunk';
+  | 'cyberpunk'
+  | 'football';
 
 export interface MvuEligibility {
   eligible: boolean;
@@ -1978,6 +1986,18 @@ export function getMvuFlavorMeta(flavor: MvuGenreFlavor): MvuFlavorMeta {
       relUnit: 'liên lạc',
     };
   }
+  if (flavor === 'football') {
+    return {
+      panelTitle: 'EA SPORTS FC 26 · PLAYER CAREER DOSSIER',
+      badgeLabel: 'FC 26',
+      buttonTitle:
+        'Mở Hồ Sơ Sự Nghiệp Cầu Thủ EA SPORTS FC 26 (OVR, 6 Chỉ Số, PlayStyles+, Hype, Hợp Đồng & Quan Hệ)',
+      buttonAriaLabel: 'Mở MVU EA SPORTS FC 26 Career',
+      techUnit: 'PlayStyles+',
+      itemUnit: 'tài sản',
+      relUnit: 'quan hệ',
+    };
+  }
   return {
     panelTitle: 'Ngọc Giản Tu Chân · Tu Tiên & Huyền Huyễn',
     badgeLabel: 'Ngọc Giản',
@@ -2022,6 +2042,9 @@ const SHOWBIZ_HINT_RE =
 
 const CYBERPUNK_HINT_RE =
   /(?:cyberpunk\s*2099|tân\s*cửu\s*long|neural-?link|cyberware|loạn\s*thần\s*cyber|sandevistan|cyberdeck|ripperdoc|aether\s*corp|kurosawa\s*heavy|nexus\s*net|omnibank|biosyn)/i;
+
+const FOOTBALL_HINT_RE =
+  /(?:ea\s*sports?\s*fc\s*26|\bfc\s*26\b|player\s*career\s*hud|premier\s*league|la\s*liga|champions\s*league|ballon\s*d['’]?or|golden\s*boy|bóng\s*đá\s*chuyên\s*nghiệp|sự\s*nghiệp\s*cầu\s*thủ|playstyles\+|fc\s*iq)/i;
 
 const MODERN_NON_MVU_GENRES = new Set([
   'slice_of_life',
@@ -2069,6 +2092,7 @@ function detectMvuFlavorFromTurns(
     const snap = turns[i]?.mvuState;
     if (!snap || typeof snap !== 'object') continue;
     if (snap.showbiz) return 'showbiz';
+    if (snap.football) return 'football';
     if (snap.pokemon) return 'pokemon';
     if (snap.douluo) return 'douluo';
     if (snap.apocalypse) return 'apocalypse';
@@ -2144,6 +2168,10 @@ export function getMvuEligibility(state?: ArkState | null): MvuEligibility {
 
   if (genre === 'pokemon' || (!genre && POKEMON_HINT_RE.test(genreLabel))) {
     return { eligible: true, flavor: 'pokemon' };
+  }
+
+  if (genre === 'football' || (!genre && FOOTBALL_HINT_RE.test(genreLabel))) {
+    return { eligible: true, flavor: 'football' };
   }
 
   if (genre === 'showbiz' || (!genre && SHOWBIZ_HINT_RE.test(genreLabel))) {
@@ -2245,6 +2273,13 @@ export function getMvuEligibility(state?: ArkState | null): MvuEligibility {
     POKEMON_HINT_RE.test(worldCoreText)
   ) {
     return { eligible: true, flavor: 'pokemon' };
+  }
+
+  if (
+    (!genre || MODERN_NON_MVU_GENRES.has(genre)) &&
+    FOOTBALL_HINT_RE.test(worldCoreText)
+  ) {
+    return { eligible: true, flavor: 'football' };
   }
 
   if (
@@ -5089,10 +5124,25 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     cyberpunk = sanitizeMvuCyberpunkMeta(rawCyberpunk);
   }
 
+  // Optional EA SPORTS FC 26 Football Career metadata
+  let football: MvuFootballMeta | undefined;
+  const rawFootball =
+    root.football && typeof root.football === 'object'
+      ? (root.football as Record<string, unknown>)
+      : root.footballCareer && typeof root.footballCareer === 'object'
+        ? (root.footballCareer as Record<string, unknown>)
+        : root.fc26 && typeof root.fc26 === 'object'
+          ? (root.fc26 as Record<string, unknown>)
+          : null;
+  if (rawFootball) {
+    football = sanitizeMvuFootballMeta(rawFootball);
+  }
+
   // Optional Đông Kinh Mộng Hoa Lục (Northern Song 1124) metadata
   // Only parse when no other explicit genre-specific MVU payload already exists on the snapshot
   const hasOtherFlavorPayload = Boolean(
     showbiz ||
+      football ||
       pokemon ||
       hongKong ||
       esports ||
@@ -5119,6 +5169,7 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
 
   const consolidatedInventory =
     showbiz ||
+    football ||
     pokemon ||
     hongKong ||
     esports ||
@@ -5147,6 +5198,7 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     !journal &&
     !xianxia &&
     !showbiz &&
+    !football &&
     !pokemon &&
     !hongKong &&
     !esports &&
@@ -5179,6 +5231,7 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     ...(journal ? { journal } : {}),
     ...(xianxia ? { xianxia } : {}),
     ...(showbiz ? { showbiz } : {}),
+    ...(football ? { football } : {}),
     ...(pokemon ? { pokemon } : {}),
     ...(hongKong ? { hongKong } : {}),
     ...(esports ? { esports } : {}),
@@ -5221,7 +5274,16 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
       baseSnapshot.destiny?.name,
     );
   }
-  if (pokemon || hongKong || esports || hunter || court || apocalypse || douluo) {
+  if (
+    football ||
+    pokemon ||
+    hongKong ||
+    esports ||
+    hunter ||
+    court ||
+    apocalypse ||
+    douluo
+  ) {
     return baseSnapshot;
   }
   return reconcileMvuSnapshotJianghuRealm(baseSnapshot).snapshot || baseSnapshot;
@@ -5427,36 +5489,107 @@ export function extractMvuStateFromText(
       }
     }
 
-    if (!/<mvu_state\b/i.test(source)) return null;
-
     const withoutDrafts = source.replace(DRAFT_STRIP_RE, '\n');
+    const hasFootballHud =
+      /⚽?\s*\[EA\s*(?:SPORTS\s*)?FC\s*26\s*[·|]\s*PLAYER\s*CAREER\s*HUD\]/i.test(
+        withoutDrafts,
+      );
 
-    const closedMatches: string[] = [];
-    const closedRe = /<mvu_state\b[^>]*>([\s\S]*?)<\/mvu_state\s*>/gi;
-    let m: RegExpExecArray | null;
-    while ((m = closedRe.exec(withoutDrafts)) !== null) {
-      if (m[1]?.trim()) {
-        closedMatches.push(m[1].trim());
-      }
-    }
-
-    for (let i = closedMatches.length - 1; i >= 0; i -= 1) {
-      try {
-        const parsed = tryParseMvuJsonBlock(closedMatches[i]);
-        if (parsed) return parsed;
-      } catch {
-        // Skip malformed <mvu_state> block
-      }
-    }
-
-    if (!options?.requireClosed) {
-      const openMatch = /<mvu_state\b[^>]*>([\s\S]*)$/i.exec(withoutDrafts);
-      if (openMatch?.[1]?.trim()) {
-        try {
-          return tryParseMvuJsonBlock(openMatch[1].trim());
-        } catch {
-          return null;
+    let parsedFromJson: MvuSnapshot | null = null;
+    if (/<mvu_state\b/i.test(withoutDrafts)) {
+      const closedMatches: string[] = [];
+      const closedRe = /<mvu_state\b[^>]*>([\s\S]*?)<\/mvu_state\s*>/gi;
+      let m: RegExpExecArray | null;
+      while ((m = closedRe.exec(withoutDrafts)) !== null) {
+        if (m[1]?.trim()) {
+          closedMatches.push(m[1].trim());
         }
+      }
+
+      for (let i = closedMatches.length - 1; i >= 0; i -= 1) {
+        try {
+          const parsed = tryParseMvuJsonBlock(closedMatches[i]);
+          if (parsed) {
+            parsedFromJson = parsed;
+            break;
+          }
+        } catch {
+          // Skip malformed <mvu_state> block
+        }
+      }
+
+      if (!parsedFromJson && !options?.requireClosed) {
+        const openMatch = /<mvu_state\b[^>]*>([\s\S]*)$/i.exec(withoutDrafts);
+        if (openMatch?.[1]?.trim()) {
+          try {
+            parsedFromJson = tryParseMvuJsonBlock(openMatch[1].trim());
+          } catch {
+            parsedFromJson = null;
+          }
+        }
+      }
+    }
+
+    const hudMeta =
+      hasFootballHud || options?.flavor === 'football'
+        ? parseFootballCareerHudFromText(
+            withoutDrafts,
+            parsedFromJson?.football || options?.previousMvu?.football,
+          )
+        : undefined;
+
+    if (parsedFromJson) {
+      if (hudMeta) {
+        return {
+          ...parsedFromJson,
+          football:
+            mergeMvuFootballMeta(parsedFromJson.football, hudMeta) || hudMeta,
+        };
+      }
+      return parsedFromJson;
+    }
+
+    if (hudMeta) {
+      const hudClosedOrComplete =
+        !options?.requireClosed ||
+        /Quan\s*hệ\s*nổi\s*bật\s*:/i.test(withoutDrafts) ||
+        /<\/mvu_state\s*>|<lk_choices\b/i.test(withoutDrafts);
+      if (hudClosedOrComplete) {
+        const basePrev = options?.previousMvu;
+        const relsFromHud: MvuRelationItem[] = (
+          hudMeta.featuredRelationships || []
+        ).map((r) => ({
+          name: r.name,
+          kind: r.role || 'Bóng đá',
+          realm: hudMeta.club || '',
+          attitude: r.role || 'Quan hệ nổi bật',
+          affinity: r.affinity,
+          statusNote: r.note || r.role,
+        }));
+        const prevDestiny = basePrev?.destiny || ({} as MvuDestinyProfile);
+        return {
+          ...(basePrev || {}),
+          destiny: {
+            ...prevDestiny,
+            name: prevDestiny.name || options?.mcName || 'Cầu thủ',
+            title: `${hudMeta.position} · ${hudMeta.fcIqRole}`,
+            realm: `OVR ${hudMeta.ovr} · POT ${hudMeta.potential}`,
+            faction: hudMeta.club,
+            location: hudMeta.club,
+          },
+          vitals: {
+            ...(basePrev?.vitals || {}),
+            hp: basePrev?.vitals?.hp || { current: 100, max: 100 },
+            condition: hudMeta.sharpnessLabel,
+            currency: `€${hudMeta.weeklyWageEurK.toLocaleString('en-US')}K/tuần`,
+            reputation: `Hype ${hudMeta.hypePct}% · ${hudMeta.fansLabel}`,
+          },
+          techniques: basePrev?.techniques || [],
+          inventory: basePrev?.inventory || [],
+          relations:
+            relsFromHud.length > 0 ? relsFromHud : basePrev?.relations || [],
+          football: hudMeta,
+        };
       }
     }
 
@@ -6710,6 +6843,7 @@ const MODERN_SCRUB_GENRES = new Set([
   'hunter_jujutsu',
   'apocalypse',
   'pokemon',
+  'football',
 ]);
 
 /**
@@ -6785,6 +6919,7 @@ export function sanitizeTurnsMvuSnapshots(
       !working.esports &&
       !working.hunter &&
       !working.pokemon &&
+      !working.football &&
       !working.showbiz &&
       !isShowbizSave
     ) {
@@ -6797,6 +6932,7 @@ export function sanitizeTurnsMvuSnapshots(
 
     if (
       !working.showbiz &&
+      !working.football &&
       !working.pokemon &&
       !working.hongKong &&
       !working.esports &&
@@ -7157,6 +7293,7 @@ export function mergeMvuSnapshotPreservingHistory(options: {
       return syncedMeta ? { ...incoming, pokemon: syncedMeta } : incoming;
     }
     if (
+      flavor === 'football' ||
       flavor === 'hong_kong' ||
       flavor === 'esports' ||
       flavor === 'hunter_jujutsu' ||
@@ -7823,6 +7960,10 @@ export function mergeMvuSnapshotPreservingHistory(options: {
     basePrev.cyberpunk,
     incoming.cyberpunk,
   );
+  const mergedFootball = mergeMvuFootballMeta(
+    basePrev.football,
+    incoming.football,
+  );
 
   const combinedSnapshot: MvuSnapshot =
     flavor === 'showbiz'
@@ -7863,6 +8004,7 @@ export function mergeMvuSnapshotPreservingHistory(options: {
           ...(mergedJournal ? { journal: mergedJournal } : {}),
           ...(mergedXianxia ? { xianxia: mergedXianxia } : {}),
           ...(mergedShowbiz ? { showbiz: mergedShowbiz } : {}),
+          ...(mergedFootball ? { football: mergedFootball } : {}),
           ...(mergedPokemon ? { pokemon: mergedPokemon } : {}),
           ...(mergedHongKong ? { hongKong: mergedHongKong } : {}),
           ...(mergedEsports ? { esports: mergedEsports } : {}),
@@ -7909,6 +8051,7 @@ export function mergeMvuSnapshotPreservingHistory(options: {
     );
   }
   if (
+    flavor === 'football' ||
     flavor === 'pokemon' ||
     flavor === 'hong_kong' ||
     flavor === 'esports' ||
@@ -8221,6 +8364,7 @@ export function buildMvuSystemPromptDirective(options: {
         ...(previousMvu.court ? { court: previousMvu.court } : {}),
         ...(previousMvu.apocalypse ? { apocalypse: previousMvu.apocalypse } : {}),
         ...(previousMvu.douluo ? { douluo: previousMvu.douluo } : {}),
+        ...(previousMvu.football ? { football: previousMvu.football } : {}),
         ...(previousMvu.showbiz
           ? {
               showbiz: {
@@ -8246,7 +8390,9 @@ export function buildMvuSystemPromptDirective(options: {
     ? [
         flavor === 'showbiz'
           ? 'TRẠNG THÁI MVU SHOWBIZ CỦA LƯỢT TRƯỚC (giữ nguyên toàn bộ sản phẩm âm nhạc, hợp đồng, công ty, thương hiệu thời trang, lookbook thiết kế hợp lệ, BXH & Sao, cộng đồng Fan/Fandom, tài sản, gia đình & Bạn Bè còn hiệu lực; chỉ cập nhật những mục thay đổi trong lượt mới):'
-          : flavor === 'pokemon'
+          : flavor === 'football'
+            ? 'TRẠNG THÁI HỒ SƠ CẦU THỦ EA SPORTS FC 26 CỦA LƯỢT TRƯỚC (giữ nguyên CLB, Vị trí/FC IQ Role, OVR, POT, XP, 6 chỉ số PAC/SHO/PAS/DRI/DEF/PHY, Sharpness, PlayStyles+, Hype, Fan, Manager Rating, Giá trị chuyển nhượng, Lương tuần, Thống kê mùa giải, Tình cảm/Hẹn hò, Gia đình/Hậu phương & Quan hệ nổi bật; chỉ cập nhật những mục thực tế thay đổi trong lượt mới):'
+            : flavor === 'pokemon'
             ? 'TRẠNG THÁI MÁY POKÉDEX ROTOM CỦA LƯỢT TRƯỚC (giữ nguyên toàn bộ Đội hình 6 con, Kho PC, Pokédex, Huy Hiệu, Ruy Băng, Tín chỉ, Túi đồ & Bạn Bè; chỉ cập nhật những mục thay đổi như HP/EXP/Lv/Tiến hóa/Pokémon mới bắt/Tiền ₽/Địa điểm):'
             : flavor === 'hong_kong'
               ? 'TRẠNG THÁI HỒ SƠ GIANG HỒ HỒNG KÔNG CỦA LƯỢT TRƯỚC (giữ nguyên Thứ bậc Xã đoàn, Uy danh, Nghĩa khí, Địa bàn, Sản nghiệp, Tiền mặt HK$, Huynh đệ thân tín, Quan hệ các xã đoàn & mức cảnh báo O记 / ICAC còn hiệu lực; chỉ cập nhật những mục thay đổi thực tế trong lượt mới):'
@@ -8921,6 +9067,121 @@ export function buildMvuSystemPromptDirective(options: {
       ...(storyAuditBlock ? [storyAuditBlock] : []),
       '</mvu_system_protocol>',
     ].join('\n\n');
+  }
+
+  if (flavor === 'football') {
+    const footballSchema = {
+      destiny: {
+        name: mcLabel,
+        title: 'Tiền đạo Cánh / Trung phong · Inside Forward+',
+        realm: 'OVR 75 · POT 91',
+        aptitude: 'Quick Step+ · Finesse Shot',
+        bodyStatus: 'Sung mãn · Phong độ Sharpness +1',
+        faction: 'Tên CLB đời thật đang khoác áo',
+        location: 'Trung tâm huấn luyện / Sân vận động hiện tại',
+      },
+      vitals: {
+        hp: { current: 96, max: 100 },
+        qi: { current: 90, max: 100 },
+        condition: 'Phong độ Tốt (+1)',
+        currency: '€35K/tuần',
+        reputation: 'Hype 42% · 180K Fan',
+      },
+      techniques: [],
+      inventory: [],
+      relations: [
+        {
+          name: 'Tên Cầu thủ / HLV / Agent / Người thân đời thật',
+          kind: 'HLV | Đồng đội | Agent | Người yêu | Gia đình | Đối thủ',
+          faction: 'Tên CLB / Công ty đại diện',
+          attitude: 'Tin tưởng | Thân thiết | Quan sát | Cạnh tranh',
+          affinity: 68,
+          statusNote: '1 câu ngắn gọn về tương tác mới nhất trên sân tập, trận đấu hoặc đời tư',
+        },
+      ],
+      football: {
+        club: 'Tên CLB đời thật (VD: Real Madrid / Arsenal / Barcelona)',
+        position: 'LW / ST',
+        fcIqRole: 'Inside Forward+',
+        nationality: 'Quốc tịch cầu thủ',
+        dateLabel: '18/08/2026',
+        season: '2026/27',
+        ovr: 75,
+        potential: 91,
+        xpCurrent: 650,
+        xpRequired: 2000,
+        xpGain: 150,
+        stats: { pac: 78, sho: 73, pas: 74, dri: 79, def: 46, phy: 71 },
+        sharpnessLabel: '🟢 Tốt (+1)',
+        sharpnessBonus: 1,
+        playStylesPlus: ['Quick Step+', 'Finesse Shot', 'Technical'],
+        hypePct: 42,
+        hypeDelta: 4,
+        fansLabel: '180K',
+        managerRatingPct: 68,
+        squadRoleStatus: 'Xoay tua',
+        marketValueEurM: 14.5,
+        weeklyWageEurK: 35,
+        seasonStats: { matches: 2, goals: 1, assists: 1, avgRating: 7.4 },
+        romanticStatus: 'Độc thân (hoặc đang tìm hiểu / hẹn hò với ...)',
+        romanticPartner: '',
+        romanticIntimacyPct: 20,
+        familyBackground: 'Gia đình luôn đồng hành từ quê nhà',
+        residenceAndAssets: 'Căn hộ hiện đại gần trung tâm huấn luyện CLB',
+        featuredRelationships: [
+          {
+            name: 'Tên HLV hoặc Đồng đội đời thật',
+            role: 'HLV trưởng / Đội trưởng / Agent / Crush',
+            affinity: 68,
+            note: 'Đánh giá cao tốc độ bứt phá trong buổi tập chiến thuật',
+          },
+        ],
+        headline: 'Tít báo thể thao ngắn (Sky Sports / Marca / Fabrizio Romano) nếu có',
+      },
+      objectives: [
+        {
+          title: 'Ghi điểm trong trận đấu tới để chiếm suất đá chính',
+          status: 'active',
+          progress: 'Đang tập luyện cường độ cao cùng đội một',
+          location: 'Sân tập CLB',
+        },
+      ],
+    };
+
+    return [
+      '[WORLD SETTING & CORE LORE — EA SPORTS FC 26: WORLD FOOTBALL & SHOWBIZ CAREER]',
+      'BẮT BUỘC TUYỆT ĐỐI CHO THẾ GIỚI BÓNG ĐÁ CHUYÊN NGHIỆP EA SPORTS FC 26 (CẤM RÒ RỈ DỮ LIỆU CỔ TRANG / KIẾM HIỆP / SHOWBIZ KHÁC):',
+      '1. TÍNH CHÂN THỰC TUYỆT ĐỐI (NO FAKE NAMES): Bắt buộc dùng tên cầu thủ, HLV, chủ tịch, siêu cò (Jorge Mendes, Pini Zahavi, Rafaela Pimenta...) và nhà báo chuyển nhượng (Fabrizio Romano, David Ornstein, Matteo Moretto...) ĐỜI THẬT đang hoạt động ở giai đoạn 2025–2026 tại Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League, World Cup 2026 (48 đội) & ĐTQG (bao gồm cả Việt Nam / Châu Á). TUYỆT ĐỐI CẤM tự bịa tên cầu thủ/HLV giả nếu không phải MC hoặc nhân vật gốc trong hồ sơ người chơi.',
+      '2. HỆ THỐNG CHỈ SỐ & NHỊP SỰ NGHIỆP FC 26: Vận hành đồng bộ OVR, Potential (POT), 6 chỉ số PAC · SHO · PAS · DRI · DEF · PHY, XP lên cấp, Phong độ (Sharpness), PlayStyles / PlayStyles+, Vai trò chiến thuật FC IQ (Role+ / Role++), Match Rating (1.0–10.0), Độ Nổi (Hype %), Lòng tin HLV (Manager Rating %), Giá trị chuyển nhượng (€M) & Lương tuần (€K/tuần), cùng đời sống thượng lưu / Showbiz / tài trợ thương hiệu (Nike, Adidas, Puma, LV, Dior...).',
+      '',
+      '[SYSTEM INSTRUCTION — MVU & FC 26 PLAYER STATUS CARD]',
+      'SAU KHI VIẾT XONG TOÀN BỘ CHÍNH VĂN (đã đóng </content> nếu có dùng thẻ <content>), VÀ NGAY TRƯỚC THẺ `<mvu_state>` & `<lk_choices>`, AI BẮT BUỘC PHẢI XUẤT CHÍNH XÁC BẢNG TRẠNG THÁI SAU ĐÂY DƯỚI DẠNG MARKDOWN CODE BLOCK (ĐỦ ĐÚNG 13 DÒNG DỮ LIỆU, KHÔNG ĐƯỢC BỎ SÓT BẤT KỲ DÒNG NÀO, ĐẶC BIỆT LÀ 3 DÒNG CUỐI ❤️ / 🏠 / 🤝):',
+      '```markdown',
+      '⚽ [EA FC 26 · PLAYER CAREER HUD]',
+      '🏟️ CLB: [Tên CLB] | 🎯 Vị trí: [Vị trí (FC IQ Role)]',
+      '📅 Thời gian: [Ngày/Tháng/Năm] | 🏆 Mùa giải: [Mùa]',
+      '⭐ OVR: [XX] (Tiềm năng: [XX]) | 📈 XP: [Hiện tại]/[Cần để tăng] (+[XP vừa nhận])',
+      '⚡ Chỉ số: PAC [XX] · SHO [XX] · PAS [XX] · DRI [XX] · DEF [XX] · PHY [XX]',
+      '🔥 Phong độ (Sharpness): [Trạng thái] (+X)',
+      '💎 PlayStyles+: [Kỹ năng nổi bật]',
+      '🌐 Điểm Sốt (Hype): [XX]% (+/-X%) | 👥 Fan: [Số lượng]',
+      '👔 Lòng tin HLV (Manager Rating): [XX]% ([Trạng thái: Đá chính / Dự bị / Xoay tua])',
+      '💰 Giá trị thị trường: €[X]M | 💵 Lương tuần: €[X]K/tuần',
+      '📊 Thống kê mùa giải: [X] Trận | [X] Bàn | [X] Kiến tạo | Avg Rating: [X.X]',
+      '❤️ Tình cảm / Hẹn hò: [Trạng thái hiện tại - VD: Độc thân / Đang hẹn hò với...] | Độ thân mật: [XX]%',
+      '🏠 Gia đình & Hậu phương: [Tình hình bố mẹ, nơi ở hoặc tài sản nổi bật nếu có]',
+      '🤝 Quan hệ nổi bật: [Tên cầu thủ/HLV/Agent/Crush] ([Vai trò/Mối quan hệ] - Độ thiện cảm: [XX]%)',
+      '```',
+      '',
+      '[ĐỒNG BỘ BẮT BUỘC VỚI <mvu_state> NGAY SAU BẢNG HUD]',
+      '- Ngay phía dưới khối code block HUD trên (và trước `<lk_choices>`), xuất ĐÚNG 1 khối `<mvu_state>{...}</mvu_state>` chứa JSON thuần hợp lệ đồng bộ 100% từng con số, CLB, chỉ số, Hype, Manager Rating, Market Value, Thống kê mùa giải, Tình cảm (`romanticStatus`/`romanticIntimacyPct`), Gia đình/Hậu phương (`familyBackground`/`residenceAndAssets`) và Quan hệ nổi bật (`featuredRelationships` & `relations`) khớp tuyệt đối với bảng HUD 13 dòng và chính văn lượt này.',
+      '- CHỈ phản ánh thông tin thực sự diễn ra trong chính văn & thiết lập hiện tại. Cấm bịa trận thắng/bàn thắng chưa đá.',
+      prevBlock,
+      'Định dạng JSON BẮT BUỘC bên trong <mvu_state>...</mvu_state>:',
+      '<mvu_state>',
+      JSON.stringify(footballSchema, null, 0),
+      '</mvu_state>',
+    ].join('\n');
   }
 
   if (flavor === 'hong_kong') {
@@ -10207,6 +10468,35 @@ export function seedInitialMvuFromWorldSetup(params: {
             },
           }
         : {}),
+    };
+  } else if (flavor === 'football' && !snapshot.football) {
+    const startDate = startClockLabel
+      ? startClockLabel.split('·')[0]?.trim() || '15/08/2026'
+      : '15/08/2026';
+    const clubLabel =
+      (world.region || world.name || '').trim() ||
+      'Học viện / CLB Bóng đá Chuyên nghiệp';
+    const posRoleRaw = (player.role || payload.mc.role || '').trim();
+    const fallbackFootballMeta = createDefaultFootballMeta({
+      club: clubLabel,
+      position: posRoleRaw ? posRoleRaw.slice(0, 32) : 'LW / ST',
+      fcIqRole: 'Inside Forward+',
+      dateLabel: startDate,
+      season: '2026/27',
+      featuredRelationships: seededRelations.slice(0, 8).map((r) => ({
+        name: r.name,
+        role: r.kind || 'Đồng đội / Nhân vật',
+        affinity: typeof r.affinity === 'number' ? r.affinity : 55,
+        note: r.statusNote,
+      })),
+    });
+    snapshot.football = fallbackFootballMeta;
+    snapshot.destiny = {
+      ...snapshot.destiny,
+      title: `${fallbackFootballMeta.position} · ${fallbackFootballMeta.fcIqRole}`,
+      realm: `OVR ${fallbackFootballMeta.ovr} · POT ${fallbackFootballMeta.potential}`,
+      faction: fallbackFootballMeta.club,
+      location: fallbackFootballMeta.club,
     };
   } else if (flavor === 'pokemon' && payload.pokemonStarter && !snapshot.pokemon) {
     snapshot.pokemon = buildStarterPokemonMetaFromProfile(payload.pokemonStarter);

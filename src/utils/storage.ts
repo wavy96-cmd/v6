@@ -1974,11 +1974,26 @@ export const PERSONAL_SLOT_3_MODULE: PresetModule = {
   content: '',
 };
 
+export const STYLE_FOOTBALL_MODULE: PresetModule = {
+  id: 'm_style_football',
+  name: 'Văn phong: EA SPORTS FC 26 (Bóng đá Chuyên nghiệp & Đời sống Thượng lưu)',
+  enabled: false,
+  group: 'style',
+  content: `<genre_style_football>
+Văn phong EA SPORTS FC 26: World Football & Showbiz Career (100% Nhân vật & CLB Đời Thật 2026):
+· Bối cảnh & nhân vật đời thật tuyệt đối: Mọi CLB (Real Madrid, Arsenal, Man City, Liverpool, Barcelona, PSG, Bayern...), HLV (Ancelotti/Xabi Alonso, Pep Guardiola, Mikel Arteta, Arne Slot, Hansi Flick...), siêu sao (Mbappé, Bellingham, Haaland, Lamine Yamal, Saka, Messi, Ronaldo, Quang Hải...), nhà báo (Fabrizio Romano, David Ornstein) và thương hiệu (Nike, Adidas, Puma, LV, Dior) đều phải dùng tên thực tế ngoài đời — TUYỆT ĐỐI không tự chế tên giả cho người nổi tiếng/CLB/phóng viên.
+· Nhịp sân cỏ & phòng thay đồ chân thực: Khắc họa sắc nét tốc độ pha bóng, bước một đỡ bóng, cảm giác cỏ ướt dưới đinh giày, tiếng gầm 80.000 khán giả, chiến thuật FC IQ (Role+/Role++), PlayStyles+ (Quick Step+, Finesse Shot+, Trivela+, Incisive Pass+), chấm điểm Match Rating (1.0–10.0) và không khí phòng thay đồ / sân tập trước giờ bóng lăn.
+· Đời sống thượng lưu & truyền thông toàn cầu: Cân bằng mượt mà giữa áp lực tập luyện – thi đấu (Champions League, Ngoại Hạng Anh, La Liga, ĐTQG/FIFA Days) với truyền thông (433, Sky Sports, Marca, L'Équipe, Fabrizio Romano) và đời sống ngoài sân cỏ (biệt thự Cheshire/La Moraleja, tunnel walk streetwear, hợp đồng giày, quan hệ đồng đội, gia đình, hẹn hò).
+· Khóa định dạng kết lượt: Luôn đặt bảng trạng thái \`⚽ [EA FC 26 · PLAYER CAREER HUD]\` đầy đủ 13 dòng ở cuối phần truyện theo đúng hệ thống EA FC 26 và đồng bộ với <mvu_state>.
+</genre_style_football>`,
+};
+
 export const GENRE_STYLE_MODULES: PresetModule[] = [
   STYLE_POKEMON_MODULE,
   STYLE_ONE_PIECE_MODULE,
   STYLE_HONG_KONG_MODULE,
   STYLE_ESPORTS_MODULE,
+  STYLE_FOOTBALL_MODULE,
   STYLE_HUNTER_JUJUTSU_MODULE,
   STYLE_COURT_INTRIGUE_MODULE,
   STYLE_DONG_KINH_MODULE,
@@ -2627,6 +2642,7 @@ export const WORLD_STYLE_MODULE_IDS: readonly string[] = [
   'm_style_one_piece',
   'm_style_hong_kong',
   'm_style_esports',
+  'm_style_football',
   'm_style_hunter_jujutsu',
   'm_style_court_intrigue',
   'm_style_dong_kinh',
@@ -2643,6 +2659,7 @@ export type WorldProseStyleKey =
   | 'one_piece'
   | 'hong_kong'
   | 'esports'
+  | 'football'
   | 'hunter_jujutsu'
   | 'court_intrigue'
   | 'dong_kinh'
@@ -2699,6 +2716,11 @@ const STYLE_PROFILE_BY_KEY: Record<WorldProseStyleKey, TargetWorldStyleProfile> 
     key: 'esports',
     label: 'Văn phong: Esports · Toàn Chức Cao Thủ',
     enableIds: ['m_style_esports'],
+  },
+  football: {
+    key: 'football',
+    label: 'Văn phong: EA SPORTS FC 26 (Bóng đá Chuyên nghiệp)',
+    enableIds: ['m_style_football'],
   },
   hunter_jujutsu: {
     key: 'hunter_jujutsu',
@@ -2806,9 +2828,15 @@ export function resolveTargetWorldStyleProfile(
       textBlob,
     );
 
+  const hasFootballCue =
+    /\bea\s*(?:sports\s*)?fc\s*26\b|premier\s*league|la\s*liga|champions\s*league|ballon\s*d'?or|quả\s*bóng\s*vàng|golden\s*boy|playstyles\+|fc\s*iq|fabrizio\s*romano|here\s*we\s*go|fifa\s*days|đội\s*tuyển\s*quốc\s*gia|\bovr\b.*\b(?:pac|sho|pas|dri|def|phy)\b|sự\s*nghiệp\s*cầu\s*thủ/i.test(
+      textBlob,
+    );
+
   const hasWuxiaCue =
     !hasHongKongCue &&
     !hasEsportsCue &&
+    !hasFootballCue &&
     !hasHunterCue &&
     !hasCourtIntrigueCue &&
     !hasDongKinhCue &&
@@ -2819,6 +2847,7 @@ export function resolveTargetWorldStyleProfile(
       ));
 
   // 1. Khi chọn trực tiếp thể loại ở Sảnh hoặc genre đã rõ ràng hoàn toàn
+  if (genre === 'football') return STYLE_PROFILE_BY_KEY.football;
   if (genre === 'dong_kinh') return STYLE_PROFILE_BY_KEY.dong_kinh;
   if (genre === 'court_intrigue') return STYLE_PROFILE_BY_KEY.court_intrigue;
   if (genre === 'hunter_jujutsu') return STYLE_PROFILE_BY_KEY.hunter_jujutsu;
@@ -2842,6 +2871,9 @@ export function resolveTargetWorldStyleProfile(
   }
 
   // 2. Nhận diện từ Lorebook tích hợp & dữ liệu MVU trong các lượt chơi
+  const hasFootballLore = enabledLorebooks.some((e) =>
+    String(e.id || '').startsWith('football_builtin_'),
+  );
   const hasDongKinhLore = enabledLorebooks.some((e) =>
     String(e.id || '').startsWith('dong_kinh_builtin_'),
   );
@@ -2880,6 +2912,7 @@ export function resolveTargetWorldStyleProfile(
   );
 
   const turns = Array.isArray(ctx.turns) ? ctx.turns : [];
+  const hasFootballMvu = turns.some((t) => Boolean(t?.mvuState?.football));
   const hasDongKinhMvu = turns.some((t) => Boolean(t?.mvuState?.dongKinh));
   const hasCourtMvu = turns.some((t) => Boolean(t?.mvuState?.court));
   const hasHunterMvu = turns.some((t) => Boolean(t?.mvuState?.hunter));
@@ -2891,6 +2924,8 @@ export function resolveTargetWorldStyleProfile(
   const hasShowbizMvu = turns.some((t) => Boolean(t?.mvuState?.showbiz));
   const hasApocalypseMvu = turns.some((t) => Boolean(t?.mvuState?.apocalypse));
   const hasDouluoMvu = turns.some((t) => Boolean(t?.mvuState?.douluo));
+
+  if (hasFootballLore || hasFootballMvu) return STYLE_PROFILE_BY_KEY.football;
 
   if (
     hasShowbizLore ||
@@ -2932,6 +2967,7 @@ export function resolveTargetWorldStyleProfile(
       textBlob,
     );
 
+  if (hasFootballCue) return STYLE_PROFILE_BY_KEY.football;
   if (hasDongKinhCue) return STYLE_PROFILE_BY_KEY.dong_kinh;
   if (hasCourtIntrigueCue) return STYLE_PROFILE_BY_KEY.court_intrigue;
   if (hasHunterCue) return STYLE_PROFILE_BY_KEY.hunter_jujutsu;
@@ -3068,6 +3104,16 @@ export function inferWorldGenreFromBackupPayload(
     .filter(Boolean)
     .join(' ');
 
+  if (
+    turnList.some((t) => Boolean(t?.mvuState?.football)) ||
+    enabledLore.some((e) => String(e.id || '').startsWith('football_builtin_')) ||
+    /\bea\s*(?:sports\s*)?fc\s*26\b|premier\s*league|la\s*liga|champions\s*league|fabrizio\s*romano|ballon\s*d'?or/i.test(
+      textBlob,
+    )
+  ) {
+    return 'football';
+  }
+
   const hasShowbizSignal =
     (root.showbizPhone &&
       typeof root.showbizPhone === 'object' &&
@@ -3184,6 +3230,7 @@ export function applyAutoGenreProseStyleToPreset(
   const enableSet = new Set(profile.enableIds);
   const isModernTarget =
     profile.key === 'showbiz' ||
+    profile.key === 'football' ||
     profile.key === 'modern' ||
     profile.key === 'esports' ||
     profile.key === 'hunter_jujutsu' ||

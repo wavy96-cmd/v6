@@ -145,6 +145,12 @@ import {
   stripShowbizBuiltInLorebook,
 } from '../data/showbizBuiltInLorebook';
 import {
+  FOOTBALL_BUILTIN_LOREBOOK_META,
+  getFootballBuiltInLorebookEntries,
+  mergeWithFootballBuiltInLorebook,
+  stripFootballBuiltInLorebook,
+} from '../data/footballBuiltInLorebook';
+import {
   DEFAULT_APOCALYPSE_PROFILE,
   DEFAULT_APOCALYPSE_SUB_MODE,
   getApocalypseBuiltInLorebookEntries,
@@ -390,18 +396,20 @@ export function WorldSetupView({
                       ? getHunterJujutsuBuiltInLorebookEntries()
                       : initialGenre === 'showbiz'
                         ? getShowbizBuiltInLorebookEntries()
-                        : initialGenre === 'apocalypse'
-                          ? getApocalypseBuiltInLorebookEntries()
-                          : initialGenre === 'xuanhuan'
-                            ? getDouluoBuiltInLorebookEntries()
-                            : initialGenre === 'different_life'
-                              ? getDifferentLifeBuiltInLorebookEntries(
-                                  state.world?.differentLifeProfile ||
-                                    DEFAULT_DIFFERENT_LIFE_PROFILE,
-                                )
-                              : initialGenre === 'scifi'
-                                ? getCyberpunkBuiltInLorebookEntries()
-                                : [],
+                        : initialGenre === 'football'
+                          ? getFootballBuiltInLorebookEntries()
+                          : initialGenre === 'apocalypse'
+                            ? getApocalypseBuiltInLorebookEntries()
+                            : initialGenre === 'xuanhuan'
+                              ? getDouluoBuiltInLorebookEntries()
+                              : initialGenre === 'different_life'
+                                ? getDifferentLifeBuiltInLorebookEntries(
+                                    state.world?.differentLifeProfile ||
+                                      DEFAULT_DIFFERENT_LIFE_PROFILE,
+                                  )
+                                : initialGenre === 'scifi'
+                                  ? getCyberpunkBuiltInLorebookEntries()
+                                  : [],
   );
 
   // Load full 216-entry multi-zone Lorebook from /data/differentLifeLorebook.json whenever different_life or its zone toggles change
@@ -569,19 +577,21 @@ export function WorldSetupView({
       enableMartialSystem: nextMartial,
     });
     const stripOtherBuiltIns = (entries: WorldLorebookEntry[]) =>
-      stripCyberpunkBuiltInLorebook(
-        stripDifferentLifeBuiltInLorebook(
-          stripDongKinhBuiltInLorebook(
-            stripDouluoBuiltInLorebook(
-              stripApocalypseBuiltInLorebook(
-                stripShowbizBuiltInLorebook(
-                  stripHunterJujutsuBuiltInLorebook(
-                    stripCourtIntrigueBuiltInLorebook(
-                      stripEsportsBuiltInLorebook(
-                        stripHkTriadBuiltInLorebook(
-                          stripPokemonBuiltInLorebook(
-                            stripTuTienBuiltInLorebook(
-                              stripOnePieceBuiltInLorebook(entries),
+      stripFootballBuiltInLorebook(
+        stripCyberpunkBuiltInLorebook(
+          stripDifferentLifeBuiltInLorebook(
+            stripDongKinhBuiltInLorebook(
+              stripDouluoBuiltInLorebook(
+                stripApocalypseBuiltInLorebook(
+                  stripShowbizBuiltInLorebook(
+                    stripHunterJujutsuBuiltInLorebook(
+                      stripCourtIntrigueBuiltInLorebook(
+                        stripEsportsBuiltInLorebook(
+                          stripHkTriadBuiltInLorebook(
+                            stripPokemonBuiltInLorebook(
+                              stripTuTienBuiltInLorebook(
+                                stripOnePieceBuiltInLorebook(entries),
+                              ),
                             ),
                           ),
                         ),
@@ -629,6 +639,10 @@ export function WorldSetupView({
     } else if (nextGenre === 'showbiz') {
       setLorebookEntries((prev) =>
         mergeWithShowbizBuiltInLorebook(stripOtherBuiltIns(prev)),
+      );
+    } else if (nextGenre === 'football') {
+      setLorebookEntries((prev) =>
+        mergeWithFootballBuiltInLorebook(stripOtherBuiltIns(prev)),
       );
     } else if (nextGenre === 'apocalypse') {
       setLorebookEntries((prev) =>
@@ -1926,6 +1940,30 @@ export function WorldSetupView({
                   setOpenSections((prev) => ({ ...prev, lorebook: true }))
                 }
                 className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg bg-fuchsia-500/18 px-2.5 text-[11px] font-semibold text-fuchsia-100 ring-1 ring-inset ring-fuchsia-400/40 transition-colors hover:bg-fuchsia-500/28 whitespace-nowrap"
+              >
+                <BookMarked className="h-3.5 w-3.5" />
+                <span>Xem Lorebook</span>
+              </button>
+            </div>
+          )}
+
+          {/* Built-in EA SPORTS FC 26 World Football Lorebook notice */}
+          {genre === 'football' && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0c1d18]/90 px-3.5 py-2.5 text-xs ring-1 ring-inset ring-emerald-400/35">
+              <div className="min-w-0">
+                <div className="font-semibold text-emerald-200">
+                  Đã nhúng sẵn Lorebook EA SPORTS FC 26 ({FOOTBALL_BUILTIN_LOREBOOK_META.entryCount} mục) &amp; Bảng HUD Cầu Thủ
+                </div>
+                <div className="mt-0.5 text-[11px] leading-relaxed text-slate-300/90">
+                  Tự kích hoạt đầy đủ 18 mục thế giới bóng đá đời thật 2026: Premier League, La Liga, Champions League, World Cup 48 đội, FIFA Days, Fabrizio Romano, Nike/Adidas, hệ thống OVR/XP/Sharpness, PlayStyles+, FC IQ Roles &amp; khóa 100% chế tên giả.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenSections((prev) => ({ ...prev, lorebook: true }))
+                }
+                className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg bg-emerald-500/18 px-2.5 text-[11px] font-semibold text-emerald-100 ring-1 ring-inset ring-emerald-400/40 transition-colors hover:bg-emerald-500/28 whitespace-nowrap"
               >
                 <BookMarked className="h-3.5 w-3.5" />
                 <span>Xem Lorebook</span>

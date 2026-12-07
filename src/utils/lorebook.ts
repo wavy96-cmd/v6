@@ -614,6 +614,7 @@ const GENRE_BUILTIN_ID_PREFIXES: Partial<Record<WorldGenreId, readonly string[]>
   dong_kinh: ['dong_kinh_builtin_'],
   hunter_jujutsu: ['hunter_jujutsu_builtin_'],
   showbiz: ['showbiz_builtin_'],
+  football: ['football_builtin_'],
   apocalypse: ['builtin_apoc_'],
   xuanhuan: ['douluo_builtin_'],
   different_life: ['builtin_difflife_'],
@@ -632,6 +633,7 @@ const ALL_BUILTIN_PREFIXES_WITH_GENRE: Array<{
 
 const MODERN_GENRE_IDS = new Set<string>([
   'showbiz',
+  'football',
   'slice_of_life',
   'urban',
   'different_life',

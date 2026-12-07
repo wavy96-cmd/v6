@@ -734,6 +734,86 @@ export const WORLD_GENRE_PRESETS: WorldGenrePreset[] = [
     },
   },
   {
+    id: 'football',
+    label: 'EA SPORTS FC 26: World Football & Showbiz Career',
+    shortDesc:
+      'Sự nghiệp cầu thủ bóng đá chuyên nghiệp đời thật 2026: Ngoại Hạng Anh, La Liga, Champions League, ĐTQG/World Cup 48 đội, PlayStyles+, FC IQ Roles, chuyển nhượng Fabrizio Romano & đời sống thượng lưu.',
+    usesEraLabel: true,
+    timeHint:
+      'Mùa giải bóng đá 2026/27 & World Cup 2026 (mặc định 15/08/2026 — khai mạc các giải VĐQG châu Âu)',
+    defaultClock: {
+      year: 2026,
+      month: 8,
+      day: 15,
+      hour: 10,
+      minute: 0,
+      eraLabel: 'Mùa giải 2026/27 · Khởi tranh Châu Âu',
+    },
+    defaultDramaLevel: 'balanced',
+    placeholders: {
+      worldName: 'VD: EA FC 26 Career · Đường Tới Quả Bóng Vàng',
+      setting:
+        'VD: Thế giới bóng đá chuyên nghiệp đời thật 2026 (Premier League, La Liga, Bundesliga, Serie A, Ligue 1, UEFA Champions League, ĐTQG FIFA Days & World Cup). Mọi CLB, HLV, siêu sao, nhà báo chuyển nhượng và thương hiệu tài trợ đều là thực tế ngoài đời...',
+      rules:
+        'VD: TUYỆT ĐỐI dùng tên cầu thủ/HLV/CLB/người đại diện/nhà báo đời thật; phát triển chỉ số OVR, 6 nhóm PAC/SHO/PAS/DRI/DEF/PHY, XP, Sharpness, PlayStyles+, FC IQ Roles, Hype và Lòng tin HLV theo màn trình diễn; luôn chốt cuối mỗi lượt bằng khối ⚽ [EA FC 26 · PLAYER CAREER HUD] đồng bộ với <mvu_state>.',
+      atmosphere:
+        'VD: Chân thực phòng thay đồ châu Âu, rực lửa sân khấu Champions League, áp lực báo chí Marca/Sky Sports đan xen phong cách sống thượng lưu & showbiz ngoài sân cỏ',
+      eraLabel: 'VD: Mùa giải 2026/27 · Tiền mùa giải / Tuần thi đấu',
+      mcRole: 'VD: Tài năng trẻ U19 lên đội một / Tân binh bom tấn La Liga / Tiền vệ cánh Premier League',
+      mcDesc:
+        'VD: Cao 1m80, sải chân thanh thoát tốc độ cao, thuận chân phải (Weak Foot 4★), phong cách thời trang streetwear tinh tế khi bước xuống xe bus đội bóng.',
+      openingScenario:
+        'VD: 10:00 sáng ngày 15/08/2026 tại khu huấn luyện Valdebebas (hoặc Cobham / Carrington). Trợ lý HLV vừa gõ cửa phòng họp chiến thuật gọi tên bạn trước buổi tập chia đội hình đầu tiên cho vòng mở màn mùa giải 2026/27...',
+    },
+    quickIdeas: [
+      'Tài năng trẻ 18 tuổi ra mắt đội một Real Madrid bên cạnh Mbappé, Bellingham và Vinícius',
+      'Thần đồng Việt kiều ký hợp đồng chuyên nghiệp tại Arsenal dưới trướng Mikel Arteta',
+      'Ngôi sao Premier League vừa tỏa sáng Champions League vừa gây bão mạng xã hội & Fashion Week',
+    ],
+    starterTemplate: {
+      worldName: 'EA SPORTS FC 26 · Hành Trình Siêu Sao Châu Âu 2026',
+      setting:
+        'Thế giới bóng đá đỉnh cao mùa giải 2026/27 với hệ sinh thái 100% đời thật: Premier League, La Liga, Champions League League Phase 36 đội, FIFA Days đội tuyển quốc gia, thị trường chuyển nhượng của Fabrizio Romano & Jorge Mendes cùng giao thoa thời trang — showbiz thượng lưu tại Madrid, London và Paris.',
+      rules:
+        '100% nhân vật đời thật (cầu thủ, HLV, agent, nhà báo). Tăng tiến OVR, 6 chỉ số PAC/SHO/PAS/DRI/DEF/PHY, XP, Sharpness, PlayStyles+, FC IQ Role++, Match Rating (1.0–10.0), Điểm Sốt (Hype), Lòng tin HLV và Giá trị chuyển nhượng Transfermarkt theo phong độ trên sân và sức hút truyền thông.',
+      atmosphere:
+        'Nhịp sống sân tập chuyên nghiệp, đường hầm sân vận động 80.000 khán giả, cạnh tranh khốc liệt phòng thay đồ đan xen đời thường sang trọng ngoài sân cỏ.',
+      dramaLevel: 'balanced',
+      mc: {
+        name: 'Lucas Trần',
+        pronoun: 'Tôi',
+        role: 'Tiền đạo cánh / Hộ công · Tân binh trẻ mới được đôn lên đội một',
+        description:
+          '19 tuổi, cao 1m80, sải bước bứt tốc gọn gàng, sở hữu tuyệt kỹ Quick Step+ và Finesse Shot; kín tiếng trong tập luyện nhưng cực kỳ bùng nổ khi có bóng ở hành lang biên trái.',
+        absentAtStart: false,
+      },
+      npcs: [
+        {
+          name: 'Jude Bellingham',
+          role: 'Tiền vệ siêu sao & thủ lĩnh phòng thay đồ',
+          personality:
+            'Bản lĩnh sân khấu lớn, hòa đồng với đàn em nhưng cực kỳ nghiêm khắc với kỷ luật chiến thuật trên sân tập.',
+          appearance:
+            'Áo tập không tay ôm dáng vận động viên, phong thái tự tin điềm đạm đặc trưng của ngôi sao hàng đầu thế giới.',
+          initialLocation: 'Sân tập số 1 · Trung tâm huấn luyện CLB',
+          initialMood: 'Tập trung',
+        },
+        {
+          name: 'Fabrizio Romano',
+          role: 'Nhà báo săn tin chuyển nhượng số 1 thế giới',
+          personality:
+            'Nhanh nhạy, chuyên nghiệp, luôn theo sát từng bước tiến của các wonderkid chuẩn bị bước ra ánh sáng.',
+          appearance:
+            'Áo sơ mi polo tối màu, tay lăm lăm hai chiếc điện thoại cập nhật tin tức X/Instagram liên tục.',
+          initialLocation: 'Khu vực tác nghiệp báo chí bên ngoài sân tập',
+          initialMood: 'Hứng thú',
+        },
+      ],
+      openingScenario:
+        '10:00 sáng ngày 15/08/2026 tại trung tâm huấn luyện đội bóng. Nắng sớm mùa hè hắt xuống mặt cỏ cắt ngắn đều tăm tắp vừa tưới nước bóng loáng. Trong phòng thay đồ đội một, mùi dầu xoa bóp quyện tiếng nhạc Afrobeats phát ra từ chiếc loa di động góc phòng; HLV trưởng vừa bước vào cầm theo bảng danh sách thi đấu 23 người cho trận mở màn cuối tuần.',
+    },
+  },
+  {
     id: 'ancient',
     label: 'Cổ đại',
     shortDesc: 'Triều đình, giang hồ, quán trọ & lịch cổ',

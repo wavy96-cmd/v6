@@ -12,6 +12,7 @@ export type WorldGenreId =
   | 'slice_of_life'
   | 'different_life'
   | 'showbiz'
+  | 'football'
   | 'hong_kong'
   | 'esports'
   | 'hunter_jujutsu'
@@ -3838,11 +3839,69 @@ export interface MvuSnapshot {
   differentLife?: MvuDifferentLifeMeta;
   /** Dữ liệu mở rộng dành riêng cho Thiết Bị Đầu Cuối Neural-Link — Cyberpunk 2099 MVU */
   cyberpunk?: MvuCyberpunkMeta;
+  /** Dữ liệu mở rộng dành riêng cho Sự Nghiệp Cầu Thủ — EA SPORTS FC 26 Career MVU */
+  football?: MvuFootballMeta;
   /** Ảnh chân dung hồ sơ nhân vật chính (DataURL đã nén gọn ~320x380px, URL trực tiếp, hoặc mã ảnh phiên chơi) */
   portraitImage?: string;
   /** Internal tombstones of normalized keys manually deleted by the player so history merge never resurrects them. */
   deletedInventoryKeys?: string[];
   deletedRelationKeys?: string[];
+}
+
+export interface MvuFootballStats {
+  pac: number;
+  sho: number;
+  pas: number;
+  dri: number;
+  def: number;
+  phy: number;
+}
+
+export interface MvuFootballSeasonStats {
+  matches: number;
+  goals: number;
+  assists: number;
+  avgRating: number;
+}
+
+export interface MvuFootballRelationship {
+  name: string;
+  role: string;
+  affinity: number;
+  note?: string;
+}
+
+export interface MvuFootballMeta {
+  club: string;
+  position: string;
+  fcIqRole: string;
+  nationality?: string;
+  dateLabel: string;
+  season: string;
+  ovr: number;
+  potential: number;
+  xpCurrent: number;
+  xpRequired: number;
+  xpGain: number;
+  stats: MvuFootballStats;
+  sharpnessLabel: string;
+  sharpnessBonus: number;
+  playStylesPlus: string[];
+  hypePct: number;
+  hypeDelta: number;
+  fansLabel: string;
+  managerRatingPct: number;
+  squadRoleStatus: string;
+  marketValueEurM: number;
+  weeklyWageEurK: number;
+  seasonStats: MvuFootballSeasonStats;
+  romanticStatus: string;
+  romanticPartner?: string;
+  romanticIntimacyPct: number;
+  familyBackground: string;
+  residenceAndAssets: string;
+  featuredRelationships: MvuFootballRelationship[];
+  headline?: string;
 }
 
 export type CyberpunkOriginId =

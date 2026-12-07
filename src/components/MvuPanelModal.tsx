@@ -105,6 +105,7 @@ import { ApocalypseMvu } from './ApocalypseMvu';
 import { DouluoMvu } from './DouluoMvu';
 import { DifferentLifeMvu } from './DifferentLifeMvu';
 import { CyberpunkMvu } from './CyberpunkMvu';
+import { FootballCareerMvu } from './FootballCareerMvu';
 import { ResolvedAvatarImage } from './ResolvedAvatarImage';
 import { MvuPortraitPickerModal } from './MvuPortraitPickerModal';
 import {
@@ -1111,6 +1112,7 @@ export function MvuPanelModal({
       flavor === 'pokemon' ||
       flavor === 'hong_kong' ||
       flavor === 'esports' ||
+      flavor === 'football' ||
       flavor === 'hunter_jujutsu' ||
       flavor === 'court_intrigue'
     ) {
@@ -1760,6 +1762,23 @@ export function MvuPanelModal({
   if (flavor === 'esports') {
     return createPortal(
       <EsportsProMvu
+        snapshot={snapshot}
+        mcName={displayName}
+        mcAvatarData={mcAvatarData}
+        storyDateLabel={storyDateLabel}
+        currentPageIndex={currentPageIndex}
+        sourcePageIndex={sourcePageIndex}
+        isLiveStream={isLiveStream}
+        onClose={onClose}
+        onInjectAction={onInjectAction}
+      />,
+      document.body,
+    );
+  }
+
+  if (flavor === 'football') {
+    return createPortal(
+      <FootballCareerMvu
         snapshot={snapshot}
         mcName={displayName}
         mcAvatarData={mcAvatarData}
