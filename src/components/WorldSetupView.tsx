@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  Dices,
   Download,
   Edit3,
   FilePlus2,
@@ -29,13 +30,16 @@ import type {
   ApocalypseCharacterProfile,
   ApocalypseSubMode,
   ArkState,
+  BeastTamerProfile,
   CharacterPersonalAssets,
   CharacterStartingStats,
   CyberpunkProfile,
   DifferentLifeProfile,
   DouluoEraId,
   DramaLevel,
+  SandboxGodProfile,
   ShowbizRegionId,
+  TycoonProfile,
   ViewName,
   WebnovelProfile,
   WorldGenreId,
@@ -181,6 +185,49 @@ import {
   stripWebnovelBuiltInLorebook,
   WEBNOVEL_BUILTIN_ENTRY_PREFIX,
 } from '../data/webnovelBuiltInLorebook';
+import {
+  DEFAULT_TYCOON_PROFILE,
+  getTycoonBuiltInLorebookEntries,
+  getTycoonOriginPreset,
+  mergeWithTycoonBuiltInLorebook,
+  normalizeTycoonProfile,
+  stripTycoonBuiltInLorebook,
+  TYCOON_BUILTIN_ENTRY_PREFIX,
+  TYCOON_CITY_OPTIONS,
+  TYCOON_MODE_OPTIONS,
+  TYCOON_ORIGIN_PRESETS,
+  TYCOON_YEAR_PRESETS,
+} from '../data/tycoonBuiltInLorebook';
+import {
+  DEFAULT_SANDBOX_GOD_PROFILE,
+  getSandboxCreatorBuiltInLorebookEntries,
+  getSandboxGodStagePreset,
+  mergeWithSandboxCreatorBuiltInLorebook,
+  normalizeSandboxGodProfile,
+  SANDBOX_GOD_BUILTIN_ENTRY_PREFIX,
+  SANDBOX_GOD_DEFAULT_ASSETS_NOTE,
+  SANDBOX_GOD_DEFAULT_CASH_RMB,
+  SANDBOX_GOD_STAGE_PRESETS,
+  SANDBOX_GOD_TIME_SPEED_OPTIONS,
+  stripSandboxCreatorBuiltInLorebook,
+} from '../data/sandboxCreatorBuiltInLorebook';
+import {
+  BEAST_TAMER_BEAST_IDENTITIES,
+  BEAST_TAMER_BLOODLINES,
+  BEAST_TAMER_BUILTIN_ENTRY_PREFIX,
+  BEAST_TAMER_BUILTIN_LOREBOOK_META,
+  BEAST_TAMER_ELEMENTS,
+  BEAST_TAMER_HUMAN_PROFESSIONS,
+  BEAST_TAMER_LOCATION_GROUPS,
+  BEAST_TAMER_ROLE_OPTIONS,
+  BEAST_TAMER_TALENTS,
+  DEFAULT_BEAST_TAMER_PROFILE,
+  getBeastTamerBuiltInLorebookEntries,
+  mergeWithBeastTamerBuiltInLorebook,
+  normalizeBeastTamerProfile,
+  rollBeastTamerProfile,
+  stripBeastTamerBuiltInLorebook,
+} from '../data/beastTamerBuiltInLorebook';
 import { WebnovelSetupForm } from './WebnovelSetupForm';
 import {
   createDefaultPokemonStarterProfile,
@@ -390,6 +437,21 @@ export function WorldSetupView({
     normalizeWebnovelProfile(state.world?.webnovelProfile),
   );
 
+  // Dedicated Thương Trường · Đế Chế Tài Chính & Công Nghệ Profile
+  const [tycoonProfile, setTycoonProfile] = useState<TycoonProfile>(() =>
+    normalizeTycoonProfile(state.world?.tycoonProfile),
+  );
+
+  // Dedicated Chăn Nuôi Toàn Nhân Loại · Sa Bàn Sáng Thế Profile
+  const [sandboxGodProfile, setSandboxGodProfile] = useState<SandboxGodProfile>(
+    () => normalizeSandboxGodProfile(state.world?.sandboxGodProfile),
+  );
+
+  // Dedicated Ngự Thú Sư · Ngự Thú Đại Lục Profile
+  const [beastTamerProfile, setBeastTamerProfile] = useState<BeastTamerProfile>(
+    () => normalizeBeastTamerProfile(state.world?.beastTamerProfile),
+  );
+
   // World Lorebook entries (keyword-activated / SillyTavern compatible)
   const [lorebookEntries, setLorebookEntries] = useState<WorldLorebookEntry[]>(
     () =>
@@ -418,18 +480,27 @@ export function WorldSetupView({
                                 state.world?.webnovelProfile ||
                                   DEFAULT_WEBNOVEL_PROFILE,
                               )
-                            : initialGenre === 'apocalypse'
-                              ? getApocalypseBuiltInLorebookEntries()
-                              : initialGenre === 'xuanhuan'
-                                ? getDouluoBuiltInLorebookEntries()
-                                : initialGenre === 'different_life'
-                                  ? getDifferentLifeBuiltInLorebookEntries(
-                                      state.world?.differentLifeProfile ||
-                                        DEFAULT_DIFFERENT_LIFE_PROFILE,
-                                    )
-                                  : initialGenre === 'scifi'
-                                    ? getCyberpunkBuiltInLorebookEntries()
-                                    : [],
+                            : initialGenre === 'tycoon'
+                              ? getTycoonBuiltInLorebookEntries(
+                                  state.world?.tycoonProfile ||
+                                    DEFAULT_TYCOON_PROFILE,
+                                )
+                              : initialGenre === 'sandbox_god'
+                                ? getSandboxCreatorBuiltInLorebookEntries()
+                                : initialGenre === 'beast_tamer'
+                                  ? getBeastTamerBuiltInLorebookEntries()
+                                  : initialGenre === 'apocalypse'
+                                ? getApocalypseBuiltInLorebookEntries()
+                                : initialGenre === 'xuanhuan'
+                                  ? getDouluoBuiltInLorebookEntries()
+                                  : initialGenre === 'different_life'
+                                    ? getDifferentLifeBuiltInLorebookEntries(
+                                        state.world?.differentLifeProfile ||
+                                          DEFAULT_DIFFERENT_LIFE_PROFILE,
+                                      )
+                                    : initialGenre === 'scifi'
+                                      ? getCyberpunkBuiltInLorebookEntries()
+                                      : [],
   );
 
   useEffect(() => {
@@ -438,6 +509,13 @@ export function WorldSetupView({
       mergeWithWebnovelBuiltInLorebook(prev, webnovelProfile),
     );
   }, [genre, webnovelProfile]);
+
+  useEffect(() => {
+    if (genre !== 'tycoon') return;
+    setLorebookEntries((prev) =>
+      mergeWithTycoonBuiltInLorebook(prev, { mode: tycoonProfile.mode }),
+    );
+  }, [genre, tycoonProfile.mode]);
 
   // Load full 216-entry multi-zone Lorebook from /data/differentLifeLorebook.json whenever different_life or its zone toggles change
   useEffect(() => {
@@ -604,21 +682,26 @@ export function WorldSetupView({
       enableMartialSystem: nextMartial,
     });
     const stripOtherBuiltIns = (entries: WorldLorebookEntry[]) =>
-      stripWebnovelBuiltInLorebook(
-        stripFootballBuiltInLorebook(
-          stripCyberpunkBuiltInLorebook(
-            stripDifferentLifeBuiltInLorebook(
-              stripDongKinhBuiltInLorebook(
-                stripDouluoBuiltInLorebook(
-                  stripApocalypseBuiltInLorebook(
-                    stripShowbizBuiltInLorebook(
-                      stripHunterJujutsuBuiltInLorebook(
-                        stripCourtIntrigueBuiltInLorebook(
-                          stripEsportsBuiltInLorebook(
-                            stripHkTriadBuiltInLorebook(
-                              stripPokemonBuiltInLorebook(
-                                stripTuTienBuiltInLorebook(
-                                  stripOnePieceBuiltInLorebook(entries),
+      stripBeastTamerBuiltInLorebook(
+        stripSandboxCreatorBuiltInLorebook(
+          stripTycoonBuiltInLorebook(
+          stripWebnovelBuiltInLorebook(
+            stripFootballBuiltInLorebook(
+              stripCyberpunkBuiltInLorebook(
+                stripDifferentLifeBuiltInLorebook(
+                  stripDongKinhBuiltInLorebook(
+                    stripDouluoBuiltInLorebook(
+                      stripApocalypseBuiltInLorebook(
+                        stripShowbizBuiltInLorebook(
+                          stripHunterJujutsuBuiltInLorebook(
+                            stripCourtIntrigueBuiltInLorebook(
+                              stripEsportsBuiltInLorebook(
+                                stripHkTriadBuiltInLorebook(
+                                  stripPokemonBuiltInLorebook(
+                                    stripTuTienBuiltInLorebook(
+                                      stripOnePieceBuiltInLorebook(entries),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -632,6 +715,7 @@ export function WorldSetupView({
             ),
           ),
         ),
+      ),
       );
     if (nextGenre === 'one_piece') {
       setLorebookEntries((prev) =>
@@ -679,6 +763,18 @@ export function WorldSetupView({
           stripOtherBuiltIns(prev),
           webnovelProfile,
         ),
+      );
+    } else if (nextGenre === 'tycoon') {
+      setLorebookEntries((prev) =>
+        mergeWithTycoonBuiltInLorebook(stripOtherBuiltIns(prev), tycoonProfile),
+      );
+    } else if (nextGenre === 'sandbox_god') {
+      setLorebookEntries((prev) =>
+        mergeWithSandboxCreatorBuiltInLorebook(stripOtherBuiltIns(prev)),
+      );
+    } else if (nextGenre === 'beast_tamer') {
+      setLorebookEntries((prev) =>
+        mergeWithBeastTamerBuiltInLorebook(stripOtherBuiltIns(prev)),
       );
     } else if (nextGenre === 'apocalypse') {
       setLorebookEntries((prev) =>
@@ -730,7 +826,7 @@ export function WorldSetupView({
     let d = clockDay;
     let h = clockHour;
     let min = clockMinute;
-    if (field === 'year') y = Math.min(9999, Math.max(1, parsed));
+    if (field === 'year') y = Math.min(99999, Math.max(1, parsed));
     if (field === 'month') mo = Math.min(12, Math.max(1, parsed));
     if (field === 'day') d = parsed;
     if (field === 'hour') h = Math.min(23, Math.max(0, parsed));
@@ -999,9 +1095,20 @@ export function WorldSetupView({
     setNpcs([]);
     resetNpcDraft();
     setNpcComposerOpen(false);
-    setLorebookEntries([]);
     setApocalypseProfile({ ...DEFAULT_APOCALYPSE_PROFILE });
     setDouluoEra(DEFAULT_DOULUO_ERA);
+    setTycoonProfile({ ...DEFAULT_TYCOON_PROFILE });
+    setSandboxGodProfile({ ...DEFAULT_SANDBOX_GOD_PROFILE });
+    setBeastTamerProfile({ ...DEFAULT_BEAST_TAMER_PROFILE });
+    setLorebookEntries(
+      genre === 'tycoon'
+        ? getTycoonBuiltInLorebookEntries(DEFAULT_TYCOON_PROFILE)
+        : genre === 'sandbox_god'
+          ? getSandboxCreatorBuiltInLorebookEntries()
+          : genre === 'beast_tamer'
+            ? getBeastTamerBuiltInLorebookEntries()
+            : [],
+    );
     setOpeningScenario('');
     setAiStatusNote(null);
   };
@@ -1339,6 +1446,24 @@ export function WorldSetupView({
           })
         : undefined;
 
+    const normalizedTycoonProfile: TycoonProfile | undefined =
+      genre === 'tycoon'
+        ? normalizeTycoonProfile({
+            ...tycoonProfile,
+            startYear: clockTouched ? clockYear : tycoonProfile.startYear,
+          })
+        : undefined;
+
+    const normalizedSandboxGodProfile: SandboxGodProfile | undefined =
+      genre === 'sandbox_god'
+        ? normalizeSandboxGodProfile(sandboxGodProfile)
+        : undefined;
+
+    const normalizedBeastTamerProfile: BeastTamerProfile | undefined =
+      genre === 'beast_tamer'
+        ? normalizeBeastTamerProfile(beastTamerProfile)
+        : undefined;
+
     const effectiveMcName =
       genre === 'different_life' && normalizedDifferentLifeProfile
         ? normalizedDifferentLifeProfile.fullName
@@ -1372,23 +1497,38 @@ export function WorldSetupView({
         ? `${normalizedDifferentLifeProfile.lifeStage} · ${normalizedDifferentLifeProfile.majorOrRole}`
         : genre === 'webnovel' && normalizedWebnovelProfile
           ? `Tác giả ${normalizedWebnovelProfile.platform} · ${normalizedWebnovelProfile.novelGenre}`
-          : genre === 'scifi' && normalizedCyberpunkProfile
-            ? mcRole.trim()
-              ? `${mcRole.trim()} · ${normalizedCyberpunkProfile.originLabel} (${normalizedCyberpunkProfile.districtTier})`
-              : `${normalizedCyberpunkProfile.originLabel} · ${normalizedCyberpunkProfile.districtTier}`
-            : genre === 'apocalypse' && normalizedApocalypseProfile
-              ? normalizedApocalypseProfile.occupation
-              : pokemonAutoRole;
+          : genre === 'tycoon' && normalizedTycoonProfile
+            ? mcRole.trim() ||
+              `${normalizedTycoonProfile.identityTitle || 'Founder'} · ${normalizedTycoonProfile.companyName || ''}`
+            : genre === 'sandbox_god' && normalizedSandboxGodProfile
+              ? mcRole.trim() ||
+                `Chủ Nhân Trùng Sào · ${getSandboxGodStagePreset(normalizedSandboxGodProfile.stageId).label}`
+              : genre === 'beast_tamer' && normalizedBeastTamerProfile
+                ? mcRole.trim() ||
+                  `${normalizedBeastTamerProfile.tamerRole === 'beast' ? 'Dị Thú Bản Thể' : 'Ngự Thú Sư'} · ${normalizedBeastTamerProfile.profession}`
+                : genre === 'scifi' && normalizedCyberpunkProfile
+                ? mcRole.trim()
+                  ? `${mcRole.trim()} · ${normalizedCyberpunkProfile.originLabel} (${normalizedCyberpunkProfile.districtTier})`
+                  : `${normalizedCyberpunkProfile.originLabel} · ${normalizedCyberpunkProfile.districtTier}`
+                : genre === 'apocalypse' && normalizedApocalypseProfile
+                  ? normalizedApocalypseProfile.occupation
+                  : pokemonAutoRole;
     const subFormMetaDesc =
       genre === 'different_life' && normalizedDifferentLifeProfile
         ? `${normalizedDifferentLifeProfile.gender}, sinh ${normalizedDifferentLifeProfile.birthDate} (${normalizedDifferentLifeProfile.hometown}) · ${normalizedDifferentLifeProfile.schoolOrCompany} (${normalizedDifferentLifeProfile.gradeOrRank}) · Ngoại hình: ${normalizedDifferentLifeProfile.appearance} · Kinh tế: ${normalizedDifferentLifeProfile.familyEconomy}`
         : genre === 'webnovel' && normalizedWebnovelProfile
           ? `Họ tên thật: ${normalizedWebnovelProfile.fullName} · Nền tảng: ${normalizedWebnovelProfile.platform} · Tiểu thuyết: 《${normalizedWebnovelProfile.novelTitle}》 · ${normalizedWebnovelProfile.appearance}`
-          : genre === 'scifi' && normalizedCyberpunkProfile
-            ? `${normalizedCyberpunkProfile.gender} · Xuất thân: ${normalizedCyberpunkProfile.originLabel} · Tầng: ${normalizedCyberpunkProfile.districtTier} · Cấy ghép khởi đầu: ${normalizedCyberpunkProfile.starterCyberwareName} · ${normalizedCyberpunkProfile.appearance}`
-            : genre === 'apocalypse' && normalizedApocalypseProfile
-              ? `${normalizedApocalypseProfile.gender}, ${normalizedApocalypseProfile.age} tuổi · Gia cảnh: ${normalizedApocalypseProfile.familyLabel} · Lối vào: ${normalizedApocalypseProfile.entryName} · Bàn Tay Vàng: ${normalizedApocalypseProfile.goldenFinger}`
-              : '';
+          : genre === 'tycoon' && normalizedTycoonProfile
+            ? `Chế độ: ${normalizedTycoonProfile.mode === 'system' ? 'Hệ Thống Dắt Mối' : 'Thực Chiến'} · Xuất thân: ${normalizedTycoonProfile.originLabel} · Chiến trường: ${normalizedTycoonProfile.city} (${normalizedTycoonProfile.startYear}) · Tổ chức: ${normalizedTycoonProfile.companyName}`
+            : genre === 'sandbox_god' && normalizedSandboxGodProfile
+              ? `Giai đoạn: ${getSandboxGodStagePreset(normalizedSandboxGodProfile.stageId).label} · Đại Sa Bàn: ${normalizedSandboxGodProfile.sandboxName} (Gia tốc ${normalizedSandboxGodProfile.timeSpeed}) · Vốn thực tế: ¥${normalizedSandboxGodProfile.startingCashRmb.toLocaleString('en-US')} tệ · Tài sản: ${normalizedSandboxGodProfile.realAssetsNote}`
+              : genre === 'beast_tamer' && normalizedBeastTamerProfile
+                ? `Vai trò: ${normalizedBeastTamerProfile.tamerRole === 'beast' ? `Dị Thú Bản Thể (${normalizedBeastTamerProfile.beastContractStatus === 'contracted' ? `Khế ước · ${normalizedBeastTamerProfile.masterName || 'Chủ nhân'}` : 'Hoang dã tự do'})` : 'Ngự Thú Sư'} · Đổ bộ: ${normalizedBeastTamerProfile.locationName} (${normalizedBeastTamerProfile.locationZone}) · Hệ ${normalizedBeastTamerProfile.spiritAffinity} · Thiên phú: ${normalizedBeastTamerProfile.talent} · Huyết mạch: ${normalizedBeastTamerProfile.bloodline}`
+                : genre === 'scifi' && normalizedCyberpunkProfile
+                ? `${normalizedCyberpunkProfile.gender} · Xuất thân: ${normalizedCyberpunkProfile.originLabel} · Tầng: ${normalizedCyberpunkProfile.districtTier} · Cấy ghép khởi đầu: ${normalizedCyberpunkProfile.starterCyberwareName} · ${normalizedCyberpunkProfile.appearance}`
+                : genre === 'apocalypse' && normalizedApocalypseProfile
+                  ? `${normalizedApocalypseProfile.gender}, ${normalizedApocalypseProfile.age} tuổi · Gia cảnh: ${normalizedApocalypseProfile.familyLabel} · Lối vào: ${normalizedApocalypseProfile.entryName} · Bàn Tay Vàng: ${normalizedApocalypseProfile.goldenFinger}`
+                  : '';
     const effectiveMcDesc =
       mcDescription.trim() && subFormMetaDesc
         ? `${mcDescription.trim()} | ${subFormMetaDesc}`
@@ -1404,7 +1544,9 @@ export function WorldSetupView({
     const effectiveClockYear =
       genre === 'different_life' && normalizedDifferentLifeProfile
         ? normalizedDifferentLifeProfile.startYear
-        : clockYear;
+        : genre === 'tycoon' && normalizedTycoonProfile
+          ? normalizedTycoonProfile.startYear
+          : clockYear;
     const effectiveClockMonth =
       genre === 'different_life' && normalizedDifferentLifeProfile
         ? normalizedDifferentLifeProfile.startMonth
@@ -1476,6 +1618,15 @@ export function WorldSetupView({
         : {}),
       ...(normalizedWebnovelProfile
         ? { webnovelProfile: normalizedWebnovelProfile }
+        : {}),
+      ...(normalizedTycoonProfile
+        ? { tycoonProfile: normalizedTycoonProfile }
+        : {}),
+      ...(normalizedSandboxGodProfile
+        ? { sandboxGodProfile: normalizedSandboxGodProfile }
+        : {}),
+      ...(normalizedBeastTamerProfile
+        ? { beastTamerProfile: normalizedBeastTamerProfile }
         : {}),
       ...(genre === 'xuanhuan' ? { douluoEra } : {}),
     };
@@ -2069,6 +2220,832 @@ export function WorldSetupView({
             />
           )}
 
+          {/* Built-in Thương Trường · Đế Chế Tài Chính & Công Nghệ Setup Form */}
+          {genre === 'tycoon' && (
+            <div className="mt-3 space-y-3 rounded-2xl border border-amber-400/30 bg-[#0d1524]/95 p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-amber-200">
+                    Cấu Hình Khởi Nghiệp · Thương Trường &amp; Đế Chế Tài Chính
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    {
+                      lorebookEntries.filter(
+                        (e) =>
+                          e.id.startsWith(TYCOON_BUILTIN_ENTRY_PREFIX) && e.enabled,
+                      ).length
+                    }
+                    /10 mục Lorebook đang bật{' '}
+                    {tycoonProfile.mode === 'system'
+                      ? '(Đã mở UID 3: Hệ Thống Dắt Mối)'
+                      : '(Chế độ Thực Chiến · Tắt UID 3)'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenSections((prev) => ({ ...prev, lorebook: true }))
+                  }
+                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg bg-amber-500/18 px-2.5 text-[11px] font-semibold text-amber-100 ring-1 ring-inset ring-amber-400/40 transition-colors hover:bg-amber-500/28 whitespace-nowrap"
+                >
+                  <BookMarked className="h-3.5 w-3.5" />
+                  <span>Xem Lorebook</span>
+                </button>
+              </div>
+
+              {/* 2 Independent Play Modes */}
+              <div>
+                <div className="mb-1.5 text-[11px] font-semibold text-slate-300">
+                  1. Chọn Chế Độ Chơi
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {TYCOON_MODE_OPTIONS.map((opt) => {
+                    const active = tycoonProfile.mode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setTycoonProfile((prev) => ({ ...prev, mode: opt.id }))
+                        }
+                        className={`flex flex-col items-start rounded-xl p-2.5 text-left ring-1 ring-inset transition-all ${
+                          active
+                            ? opt.id === 'system'
+                              ? 'bg-amber-500/18 text-amber-100 ring-amber-400/60'
+                              : 'bg-emerald-500/18 text-emerald-100 ring-emerald-400/60'
+                            : 'bg-white/[0.03] text-slate-300 ring-white/[0.08] hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="font-bold">{opt.label}</span>
+                          <span className="rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold">
+                            {opt.badge}
+                          </span>
+                        </div>
+                        <span className="mt-1 text-[11px] leading-relaxed opacity-85">
+                          {opt.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 4 Starting Origins */}
+              <div>
+                <div className="mb-1.5 text-[11px] font-semibold text-slate-300">
+                  2. Xuất Thân &amp; Vốn Khởi Đầu
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {TYCOON_ORIGIN_PRESETS.map((origin) => {
+                    const active = tycoonProfile.originId === origin.id;
+                    return (
+                      <button
+                        key={origin.id}
+                        type="button"
+                        onClick={() => {
+                          const preset = getTycoonOriginPreset(origin.id);
+                          setTycoonProfile((prev) => ({
+                            ...prev,
+                            originId: preset.id,
+                            originLabel: preset.label,
+                            companyName: preset.defaultCompanyName,
+                            identityTitle: preset.defaultIdentityTitle,
+                          }));
+                          setMcRole(
+                            `${preset.defaultIdentityTitle} · ${preset.defaultCompanyName}`,
+                          );
+                        }}
+                        className={`flex flex-col items-start rounded-xl p-2.5 text-left ring-1 ring-inset transition-all ${
+                          active
+                            ? 'bg-sky-500/18 text-sky-100 ring-sky-400/55'
+                            : 'bg-white/[0.03] text-slate-300 ring-white/[0.08] hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="font-semibold">{origin.label}</span>
+                          <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                            {origin.badge}
+                          </span>
+                        </div>
+                        <span className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                          {origin.shortDesc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* City, Year, Company & Identity */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    3. Chiến Trường Khởi Đầu
+                  </label>
+                  <select
+                    value={tycoonProfile.city}
+                    onChange={(e) =>
+                      setTycoonProfile((prev) => ({
+                        ...prev,
+                        city: e.target.value,
+                      }))
+                    }
+                    className="min-h-[38px] w-full rounded-xl border border-white/[0.1] bg-[#0b111e] px-3 text-xs text-slate-100 focus:border-amber-400/70 focus:outline-none"
+                  >
+                    {TYCOON_CITY_OPTIONS.map((cityName) => (
+                      <option key={cityName} value={cityName}>
+                        {cityName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    4. Năm Khởi Đầu (Sóng Vàng Công Nghệ)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap gap-1">
+                      {TYCOON_YEAR_PRESETS.map((yr) => {
+                        const active = tycoonProfile.startYear === yr;
+                        return (
+                          <button
+                            key={yr}
+                            type="button"
+                            onClick={() => {
+                              setTycoonProfile((prev) => ({
+                                ...prev,
+                                startYear: yr,
+                              }));
+                              setClockYear(yr);
+                              setClockTouched(true);
+                            }}
+                            className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-bold ring-1 ring-inset tabular-nums ${
+                              active
+                                ? 'bg-amber-500/22 text-amber-100 ring-amber-400/55'
+                                : 'bg-white/[0.04] text-slate-300 ring-white/[0.08] hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            {yr}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <input
+                      type="number"
+                      min={1980}
+                      max={2050}
+                      value={tycoonProfile.startYear}
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value, 10);
+                        if (!Number.isFinite(parsed)) return;
+                        const clamped = Math.min(2050, Math.max(1980, parsed));
+                        setTycoonProfile((prev) => ({
+                          ...prev,
+                          startYear: clamped,
+                        }));
+                        setClockYear(clamped);
+                        setClockTouched(true);
+                      }}
+                      className="min-h-[36px] w-20 rounded-lg border border-white/[0.1] bg-[#0b111e] px-2 text-center text-xs font-semibold text-slate-100 tabular-nums focus:border-amber-400/70 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    Tên Công ty / Quỹ riêng
+                  </label>
+                  <input
+                    type="text"
+                    value={tycoonProfile.companyName || ''}
+                    onChange={(e) =>
+                      setTycoonProfile((prev) => ({
+                        ...prev,
+                        companyName: e.target.value,
+                      }))
+                    }
+                    placeholder="VD: Aetheris Labs / Apex Capital..."
+                    className="min-h-[38px] w-full rounded-xl border border-white/[0.1] bg-[#0b111e] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-400/70 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    Chức danh ban đầu
+                  </label>
+                  <input
+                    type="text"
+                    value={tycoonProfile.identityTitle || ''}
+                    onChange={(e) =>
+                      setTycoonProfile((prev) => ({
+                        ...prev,
+                        identityTitle: e.target.value,
+                      }))
+                    }
+                    placeholder="VD: Founder & CEO / Managing Partner..."
+                    className="min-h-[38px] w-full rounded-xl border border-white/[0.1] bg-[#0b111e] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-400/70 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Built-in Chăn Nuôi Toàn Nhân Loại · Sa Bàn Sáng Thế Setup Form */}
+          {genre === 'sandbox_god' && (
+            <div className="mt-3 space-y-3 rounded-2xl border border-emerald-400/30 bg-[#081512]/95 p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-emerald-200">
+                    Cấu Hình Sáng Thế Sa Bàn &amp; Trùng Sào Phó Não
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    {
+                      lorebookEntries.filter(
+                        (e) =>
+                          e.id.startsWith(SANDBOX_GOD_BUILTIN_ENTRY_PREFIX) &&
+                          e.enabled,
+                      ).length
+                    }
+                    /7 mục Lorebook đang bật (Giới hạn 5 Slot Gene · Thang Cấp 1–12)
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenSections((prev) => ({ ...prev, lorebook: true }))
+                  }
+                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg bg-emerald-500/18 px-2.5 text-[11px] font-semibold text-emerald-100 ring-1 ring-inset ring-emerald-400/40 transition-colors hover:bg-emerald-500/28 whitespace-nowrap"
+                >
+                  <BookMarked className="h-3.5 w-3.5" />
+                  <span>Xem Lorebook</span>
+                </button>
+              </div>
+
+              {/* 3 Starting Stages */}
+              <div>
+                <div className="mb-1.5 text-[11px] font-semibold text-slate-300">
+                  1. Chọn Giai Đoạn Khởi Đầu
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {SANDBOX_GOD_STAGE_PRESETS.map((stage) => {
+                    const active = sandboxGodProfile.stageId === stage.id;
+                    return (
+                      <button
+                        key={stage.id}
+                        type="button"
+                        onClick={() =>
+                          setSandboxGodProfile((prev) => ({
+                            ...prev,
+                            stageId: stage.id,
+                          }))
+                        }
+                        className={`flex flex-col items-start rounded-xl p-2.5 text-left ring-1 ring-inset transition-all ${
+                          active
+                            ? 'bg-emerald-500/18 text-emerald-100 ring-emerald-400/60'
+                            : 'bg-white/[0.03] text-slate-300 ring-white/[0.08] hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="font-bold">{stage.label}</span>
+                          <span className="rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+                            {stage.badge}
+                          </span>
+                        </div>
+                        <span className="mt-1 text-[11px] leading-relaxed opacity-85">
+                          {stage.shortDesc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3 Time Acceleration Modes */}
+              <div>
+                <div className="mb-1.5 text-[11px] font-semibold text-slate-300">
+                  2. Chế Độ Gia Tốc Thời Gian Sa Bàn
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {SANDBOX_GOD_TIME_SPEED_OPTIONS.map((opt) => {
+                    const active = sandboxGodProfile.timeSpeed === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setSandboxGodProfile((prev) => ({
+                            ...prev,
+                            timeSpeed: opt.id,
+                          }))
+                        }
+                        className={`flex flex-col items-start rounded-xl p-2.5 text-left ring-1 ring-inset transition-all ${
+                          active
+                            ? 'bg-cyan-500/18 text-cyan-100 ring-cyan-400/55'
+                            : 'bg-white/[0.03] text-slate-300 ring-white/[0.08] hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-1.5">
+                          <span className="font-bold">{opt.shortBadge}</span>
+                          <span className="text-[10px] opacity-80">
+                            {opt.id}
+                          </span>
+                        </div>
+                        <span className="mt-1 text-[11px] leading-snug text-slate-400">
+                          {opt.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Sandbox Name & Real-life Capital */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    3. Tên Đại Sa Bàn
+                  </label>
+                  <input
+                    type="text"
+                    value={sandboxGodProfile.sandboxName}
+                    onChange={(e) =>
+                      setSandboxGodProfile((prev) => ({
+                        ...prev,
+                        sandboxName: e.target.value,
+                      }))
+                    }
+                    placeholder="VD: Đại Sa Bàn Khởi Nguyên"
+                    className="min-h-[38px] w-full rounded-xl border border-white/[0.1] bg-[#07110e] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/70 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    4. Tiền mặt thực tế ban đầu (¥ tệ)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={sandboxGodProfile.startingCashRmb}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      setSandboxGodProfile((prev) => ({
+                        ...prev,
+                        startingCashRmb: Number.isFinite(val)
+                          ? Math.max(0, val)
+                          : SANDBOX_GOD_DEFAULT_CASH_RMB,
+                      }));
+                    }}
+                    className="min-h-[38px] w-full rounded-xl border border-white/[0.1] bg-[#07110e] px-3 text-xs text-slate-100 tabular-nums focus:border-emerald-400/70 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                  5. Bất động sản &amp; Tài sản thực tế (Đồng Thành)
+                </label>
+                <input
+                  type="text"
+                  value={sandboxGodProfile.realAssetsNote}
+                  onChange={(e) =>
+                    setSandboxGodProfile((prev) => ({
+                      ...prev,
+                      realAssetsNote: e.target.value,
+                    }))
+                  }
+                  placeholder={SANDBOX_GOD_DEFAULT_ASSETS_NOTE}
+                  className="min-h-[38px] w-full rounded-xl border border-white/[0.1] bg-[#07110e] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/70 focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Built-in Ngự Thú Sư · Ngự Thú Đại Lục Setup Form */}
+          {genre === 'beast_tamer' && (
+            <div className="mt-3 space-y-3 rounded-2xl border border-cyan-400/30 bg-[#07121a]/95 p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-cyan-200">
+                    Cấu Hình Ngự Thú Đại Lục &amp; Hệ Thống Minh Kính
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    {
+                      lorebookEntries.filter(
+                        (e) =>
+                          e.id.startsWith(BEAST_TAMER_BUILTIN_ENTRY_PREFIX) &&
+                          e.enabled,
+                      ).length
+                    }
+                    /{BEAST_TAMER_BUILTIN_LOREBOOK_META.entryCount} mục Lorebook đang bật (Kỷ Nguyên Sinh Tồn · Năm 30001)
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBeastTamerProfile((prev) => rollBeastTamerProfile(prev))
+                    }
+                    className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg bg-amber-500/20 px-2.5 text-[11px] font-semibold text-amber-100 ring-1 ring-inset ring-amber-400/45 transition-colors hover:bg-amber-500/30 whitespace-nowrap"
+                  >
+                    <Dices className="h-3.5 w-3.5" />
+                    <span>Roll ngẫu nhiên</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenSections((prev) => ({ ...prev, lorebook: true }))
+                    }
+                    className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg bg-cyan-500/18 px-2.5 text-[11px] font-semibold text-cyan-100 ring-1 ring-inset ring-cyan-400/40 transition-colors hover:bg-cyan-500/28 whitespace-nowrap"
+                  >
+                    <BookMarked className="h-3.5 w-3.5" />
+                    <span>Xem Lorebook</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 1. Body Role (Tamer vs Beast) */}
+              <div>
+                <div className="mb-1.5 text-[11px] font-semibold text-slate-300">
+                  1. Chọn Vai Trò Thể Xác
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {BEAST_TAMER_ROLE_OPTIONS.map((opt) => {
+                    const active = beastTamerProfile.tamerRole === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setBeastTamerProfile((prev) => {
+                            const nextProf =
+                              opt.id === 'beast'
+                                ? BEAST_TAMER_BEAST_IDENTITIES.includes(prev.profession)
+                                  ? prev.profession
+                                  : BEAST_TAMER_BEAST_IDENTITIES[0]
+                                : BEAST_TAMER_HUMAN_PROFESSIONS.includes(prev.profession)
+                                  ? prev.profession
+                                  : BEAST_TAMER_HUMAN_PROFESSIONS[0];
+                            const nextTalent =
+                              opt.id === 'beast'
+                                ? prev.talent.startsWith('Tự Thân Minh Giám')
+                                  ? prev.talent
+                                  : `Tự Thân Minh Giám · ${BEAST_TAMER_TALENTS[0]}`
+                                : prev.talent.replace(/^Tự Thân Minh Giám\s*·\s*/i, '') ||
+                                  BEAST_TAMER_TALENTS[0];
+                            return {
+                              ...prev,
+                              tamerRole: opt.id,
+                              profession: nextProf,
+                              talent: nextTalent,
+                            };
+                          })
+                        }
+                        className={`flex flex-col items-start rounded-xl p-2.5 text-left ring-1 ring-inset transition-all ${
+                          active
+                            ? opt.id === 'beast'
+                              ? 'bg-fuchsia-500/18 text-fuchsia-100 ring-fuchsia-400/60'
+                              : 'bg-cyan-500/18 text-cyan-100 ring-cyan-400/60'
+                            : 'bg-white/[0.03] text-slate-300 ring-white/[0.08] hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="font-bold">{opt.label}</span>
+                          <span className="rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+                            {opt.badge}
+                          </span>
+                        </div>
+                        <span className="mt-1 text-[11px] leading-relaxed opacity-85">
+                          {opt.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Extra Contract Status when playing Beast role */}
+              {beastTamerProfile.tamerRole === 'beast' && (
+                <div className="rounded-xl border border-fuchsia-400/25 bg-fuchsia-500/[0.07] p-2.5 space-y-2">
+                  <div className="text-[11px] font-semibold text-fuchsia-200">
+                    Trạng Thái Khế Ước Bản Thể Dị Thú
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBeastTamerProfile((prev) => ({
+                          ...prev,
+                          beastContractStatus: 'wild',
+                        }))
+                      }
+                      className={`rounded-lg px-2.5 py-2 text-left text-[11px] ring-1 ring-inset transition-all ${
+                        beastTamerProfile.beastContractStatus === 'wild'
+                          ? 'bg-fuchsia-500/25 font-bold text-white ring-fuchsia-400/60'
+                          : 'bg-black/25 text-slate-300 ring-white/[0.08] hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      Hoang Dã tự do (Tự săn mồi tiến hóa)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBeastTamerProfile((prev) => ({
+                          ...prev,
+                          beastContractStatus: 'contracted',
+                        }))
+                      }
+                      className={`rounded-lg px-2.5 py-2 text-left text-[11px] ring-1 ring-inset transition-all ${
+                        beastTamerProfile.beastContractStatus === 'contracted'
+                          ? 'bg-fuchsia-500/25 font-bold text-white ring-fuchsia-400/60'
+                          : 'bg-black/25 text-slate-300 ring-white/[0.08] hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      Đã ký khế ước (Có Chủ nhân)
+                    </button>
+                  </div>
+
+                  {beastTamerProfile.beastContractStatus === 'contracted' && (
+                    <div>
+                      <label className="mb-1 block text-[11px] text-fuchsia-200/90">
+                        Tên Chủ Nhân Khế Ước (tùy chọn)
+                      </label>
+                      <input
+                        type="text"
+                        value={beastTamerProfile.masterName || ''}
+                        onChange={(e) =>
+                          setBeastTamerProfile((prev) => ({
+                            ...prev,
+                            masterName: e.target.value,
+                          }))
+                        }
+                        placeholder="VD: Tiểu thư nhà Von Draco / Học viên Tinh Thần..."
+                        className="min-h-[36px] w-full rounded-xl border border-white/[0.1] bg-[#09121a] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-fuchsia-400/70 focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 2. Landing Location */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold text-slate-300">
+                  2. Địa Điểm Đổ Bộ Khởi Đầu
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {BEAST_TAMER_LOCATION_GROUPS.map((grp) => {
+                    const active = beastTamerProfile.locationZone === grp.zone;
+                    return (
+                      <button
+                        key={grp.zone}
+                        type="button"
+                        onClick={() =>
+                          setBeastTamerProfile((prev) => ({
+                            ...prev,
+                            locationZone: grp.zone,
+                            locationName: grp.locations.includes(prev.locationName)
+                              ? prev.locationName
+                              : grp.locations[0],
+                          }))
+                        }
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ring-1 ring-inset transition-all ${
+                          active
+                            ? 'bg-cyan-500/22 text-cyan-100 ring-cyan-400/55'
+                            : 'bg-white/[0.03] text-slate-400 ring-white/[0.08] hover:bg-white/[0.06] hover:text-slate-200'
+                        }`}
+                      >
+                        {grp.zone}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    BEAST_TAMER_LOCATION_GROUPS.find(
+                      (g) => g.zone === beastTamerProfile.locationZone,
+                    ) || BEAST_TAMER_LOCATION_GROUPS[0]
+                  ).locations.map((loc) => {
+                    const active = beastTamerProfile.locationName === loc;
+                    return (
+                      <button
+                        key={loc}
+                        type="button"
+                        onClick={() =>
+                          setBeastTamerProfile((prev) => ({
+                            ...prev,
+                            locationName: loc,
+                          }))
+                        }
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] ring-1 ring-inset transition-all ${
+                          active
+                            ? 'bg-emerald-500/20 font-semibold text-emerald-100 ring-emerald-400/50'
+                            : 'bg-black/25 text-slate-300 ring-white/[0.08] hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        {loc}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Profession, Element, Talent & Bloodline */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    3. Thân phận khởi đầu
+                  </label>
+                  <select
+                    value={
+                      (beastTamerProfile.tamerRole === 'beast'
+                        ? BEAST_TAMER_BEAST_IDENTITIES
+                        : BEAST_TAMER_HUMAN_PROFESSIONS
+                      ).includes(beastTamerProfile.profession)
+                        ? beastTamerProfile.profession
+                        : '__custom__'
+                    }
+                    onChange={(e) => {
+                      if (e.target.value !== '__custom__') {
+                        setBeastTamerProfile((prev) => ({
+                          ...prev,
+                          profession: e.target.value,
+                        }));
+                      }
+                    }}
+                    className="mb-1.5 min-h-[36px] w-full rounded-xl border border-white/[0.1] bg-[#081520] px-2.5 text-xs text-slate-100 focus:border-cyan-400/70 focus:outline-none"
+                  >
+                    {(beastTamerProfile.tamerRole === 'beast'
+                      ? BEAST_TAMER_BEAST_IDENTITIES
+                      : BEAST_TAMER_HUMAN_PROFESSIONS
+                    ).map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                    <option value="__custom__">Tùy chỉnh bên dưới...</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={beastTamerProfile.profession}
+                    onChange={(e) =>
+                      setBeastTamerProfile((prev) => ({
+                        ...prev,
+                        profession: e.target.value,
+                      }))
+                    }
+                    placeholder="Nhập thân phận khởi đầu..."
+                    className="min-h-[36px] w-full rounded-xl border border-white/[0.1] bg-[#081520] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/70 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    4. Hệ Hồn Hỏa / Nguyên Tố (17 Hệ)
+                  </label>
+                  <select
+                    value={beastTamerProfile.spiritAffinity}
+                    onChange={(e) =>
+                      setBeastTamerProfile((prev) => ({
+                        ...prev,
+                        spiritAffinity: e.target.value,
+                      }))
+                    }
+                    className="min-h-[36px] w-full rounded-xl border border-white/[0.1] bg-[#081520] px-2.5 text-xs text-slate-100 focus:border-cyan-400/70 focus:outline-none"
+                  >
+                    {BEAST_TAMER_ELEMENTS.map((el) => (
+                      <option key={el} value={el}>
+                        Hệ {el}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label className="mb-1 mt-2 block text-[11px] font-semibold text-slate-300">
+                    5. Huyết mạch mẫu nhanh (Cổ Long / Phượng Hoàng / Sói...)
+                  </label>
+                  <select
+                    value={
+                      BEAST_TAMER_BLOODLINES.some(
+                        (b) => b.bloodline === beastTamerProfile.bloodline,
+                      )
+                        ? beastTamerProfile.bloodline
+                        : '__custom__'
+                    }
+                    onChange={(e) => {
+                      const found = BEAST_TAMER_BLOODLINES.find(
+                        (b) => b.bloodline === e.target.value,
+                      );
+                      if (found) {
+                        setBeastTamerProfile((prev) => ({
+                          ...prev,
+                          bloodline: found.bloodline,
+                          starterPetSpecies: found.species,
+                          starterPetName: found.defaultPetName,
+                        }));
+                      }
+                    }}
+                    className="min-h-[36px] w-full rounded-xl border border-white/[0.1] bg-[#081520] px-2.5 text-xs text-slate-100 focus:border-cyan-400/70 focus:outline-none"
+                  >
+                    {BEAST_TAMER_BLOODLINES.map((b) => (
+                      <option key={b.bloodline} value={b.bloodline}>
+                        {b.species} · {b.bloodline}
+                      </option>
+                    ))}
+                    <option value="__custom__">Huyết mạch tùy chỉnh...</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                  6. Thiên Phú Linh Hồn
+                </label>
+                <input
+                  type="text"
+                  value={beastTamerProfile.talent}
+                  onChange={(e) =>
+                    setBeastTamerProfile((prev) => ({
+                      ...prev,
+                      talent: e.target.value,
+                    }))
+                  }
+                  placeholder="VD: Lò Ấp Linh Hồn / Bàn Tay Thân Thiện..."
+                  className="min-h-[36px] w-full rounded-xl border border-white/[0.1] bg-[#081520] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/70 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {beastTamerProfile.tamerRole === 'tamer' && (
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                      Tên Sủng thú khởi đầu
+                    </label>
+                    <input
+                      type="text"
+                      value={beastTamerProfile.starterPetName || ''}
+                      onChange={(e) =>
+                        setBeastTamerProfile((prev) => ({
+                          ...prev,
+                          starterPetName: e.target.value,
+                        }))
+                      }
+                      placeholder="VD: Thanh Lân"
+                      className="min-h-[36px] w-full rounded-xl border border-white/[0.1] bg-[#081520] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/70 focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                <div
+                  className={
+                    beastTamerProfile.tamerRole === 'beast'
+                      ? 'sm:col-span-2'
+                      : ''
+                  }
+                >
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    {beastTamerProfile.tamerRole === 'beast'
+                      ? 'Chủng tộc Dị Thú Bản Thể'
+                      : 'Chủng tộc Sủng thú'}
+                  </label>
+                  <input
+                    type="text"
+                    value={beastTamerProfile.starterPetSpecies || ''}
+                    onChange={(e) =>
+                      setBeastTamerProfile((prev) => ({
+                        ...prev,
+                        starterPetSpecies: e.target.value,
+                      }))
+                    }
+                    placeholder="VD: Thủy Long Ấu Thú"
+                    className="min-h-[36px] w-full rounded-xl border border-white/[0.1] bg-[#081520] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/70 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                    Huyết mạch chi tiết
+                  </label>
+                  <input
+                    type="text"
+                    value={beastTamerProfile.bloodline}
+                    onChange={(e) =>
+                      setBeastTamerProfile((prev) => ({
+                        ...prev,
+                        bloodline: e.target.value,
+                      }))
+                    }
+                    placeholder="VD: Cổ Long Tàn Huyết"
+                    className="min-h-[36px] w-full rounded-xl border border-white/[0.1] bg-[#081520] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/70 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Built-in Cuộc Đời Khác Biệt v1.4 Interactive 4-Step Enrollment Form */}
           {genre === 'different_life' && (
             <DifferentLifeSetupForm
@@ -2355,7 +3332,7 @@ export function WorldSetupView({
                   <input
                     type="number"
                     min={1}
-                    max={9999}
+                    max={99999}
                     value={clockYear}
                     onChange={(e) => updateClockNumber('year', e.target.value)}
                     className="min-h-[40px] w-full rounded-xl border border-white/[0.09] bg-[#0e1625]/85 px-2.5 py-1.5 text-sm text-slate-100 tabular-nums focus:border-amber-400/75 focus:outline-none focus:ring-2 focus:ring-amber-400/20"

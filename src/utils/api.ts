@@ -61,6 +61,18 @@ import {
   mergeWithWebnovelBuiltInLorebook,
 } from '../data/webnovelBuiltInLorebook';
 import {
+  buildTycoonProfilePromptBlock,
+  mergeWithTycoonBuiltInLorebook,
+} from '../data/tycoonBuiltInLorebook';
+import {
+  buildSandboxGodProfilePromptBlock,
+  mergeWithSandboxCreatorBuiltInLorebook,
+} from '../data/sandboxCreatorBuiltInLorebook';
+import {
+  buildBeastTamerProfilePromptBlock,
+  mergeWithBeastTamerBuiltInLorebook,
+} from '../data/beastTamerBuiltInLorebook';
+import {
   buildApocalypseProfilePromptBlock,
   buildApocalypseSubModePromptBlock,
   mergeWithApocalypseBuiltInLorebook,
@@ -2149,9 +2161,22 @@ export function buildMessagesPayload(
                                       rawWorldLorebookEntries,
                                       state.world.webnovelProfile,
                                     )
-                                  : rawWorldLorebookEntries.length > 0
-                                    ? rawWorldLorebookEntries
-                                    : undefined;
+                                  : state.world?.genre === 'tycoon'
+                                    ? mergeWithTycoonBuiltInLorebook(
+                                        rawWorldLorebookEntries,
+                                        state.world.tycoonProfile,
+                                      )
+                                    : state.world?.genre === 'sandbox_god'
+                                      ? mergeWithSandboxCreatorBuiltInLorebook(
+                                          rawWorldLorebookEntries,
+                                        )
+                                      : state.world?.genre === 'beast_tamer'
+                                        ? mergeWithBeastTamerBuiltInLorebook(
+                                            rawWorldLorebookEntries,
+                                          )
+                                        : rawWorldLorebookEntries.length > 0
+                                          ? rawWorldLorebookEntries
+                                          : undefined;
   if (state.world?.genre === 'pokemon' && state.world.pokemonStarter) {
     const ps = state.world.pokemonStarter;
     const starterLevel = clampPokemonLevel(ps.starterLevel, 5);
@@ -2225,6 +2250,28 @@ export function buildMessagesPayload(
     );
     if (wnBlock) {
       msgs.push({ role: 'system', content: wnBlock });
+    }
+  }
+  if (state.world?.genre === 'tycoon') {
+    const tyBlock = buildTycoonProfilePromptBlock(state.world.tycoonProfile);
+    if (tyBlock) {
+      msgs.push({ role: 'system', content: tyBlock });
+    }
+  }
+  if (state.world?.genre === 'sandbox_god') {
+    const sgBlock = buildSandboxGodProfilePromptBlock(
+      state.world.sandboxGodProfile,
+    );
+    if (sgBlock) {
+      msgs.push({ role: 'system', content: sgBlock });
+    }
+  }
+  if (state.world?.genre === 'beast_tamer') {
+    const btBlock = buildBeastTamerProfilePromptBlock(
+      state.world.beastTamerProfile,
+    );
+    if (btBlock) {
+      msgs.push({ role: 'system', content: btBlock });
     }
   }
   if (Array.isArray(worldLorebookEntries) && worldLorebookEntries.length > 0) {
@@ -3442,6 +3489,9 @@ export function buildMessagesPayload(
         cyberpunkProfile: state.world?.cyberpunkProfile,
         douluoEra: state.world?.douluoEra,
         webnovelProfile: state.world?.webnovelProfile,
+        tycoonProfile: state.world?.tycoonProfile,
+        sandboxGodProfile: state.world?.sandboxGodProfile,
+        beastTamerProfile: state.world?.beastTamerProfile,
       }),
     });
   }
@@ -4015,6 +4065,21 @@ function buildContinueFragmentMessages(
     ...(mvuEligibility.eligible && mvuEligibility.flavor === 'webnovel'
       ? [
           '5. Khi kết thúc lượt Theo Đuổi Ước Mơ Tại Khởi Điểm: BẮT BUỘC xuất đủ 16 dòng bảng trạng thái `✍️ [KHỞI ĐIỂM · HỒ SƠ TÁC GIẢ & SÁNG TÁC HUD]` dạng văn bản thuần từng dòng (đủ dòng 🏦 Số dư khả dụng & 💎 Tài sản và dòng ❤️ Quan hệ & Hẹn hò; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown, ```text hay ```) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
+        ]
+      : []),
+    ...(mvuEligibility.eligible && mvuEligibility.flavor === 'tycoon'
+      ? [
+          '5. Khi kết thúc lượt Thương Trường · Đế Chế Tài Chính & Công Nghệ: BẮT BUỘC xuất đủ 9 dòng bảng trạng thái `💼 [TYCOON · ĐẾ CHẾ TÀI CHÍNH & CÔNG NGHỆ HUD]` dạng văn bản thuần từng dòng (đủ Tiền mặt khả dụng, Tài sản ròng Net Worth, Định giá & Sở hữu %, Danh mục & Thương vụ, Tài sản thượng lưu, Kèo Hệ Thống theo đúng chế độ Thực Chiến / Hệ Thống Dắt Mối, và Quan hệ & Nhân mạch; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown, ```text hay ```) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
+        ]
+      : []),
+    ...(mvuEligibility.eligible && mvuEligibility.flavor === 'sandbox_god'
+      ? [
+          '5. Khi kết thúc lượt Chăn Nuôi Toàn Nhân Loại · Sa Bàn Sáng Thế: BẮT BUỘC xuất đủ 10 dòng bảng trạng thái `🧬 [TRÙNG SÀO PHÓ NÃO · SÁNG THẾ SA BÀN HUD]` dạng văn bản thuần từng dòng (đủ Thời gian thực, Năng lượng Trùng Sào, Tạp chất hương hỏa %, Ký chủ & Tiền mặt thực tế ¥ tệ, 5 Slot Gene Ký chủ, Đại Sa Bàn & Kỷ nguyên + Gia tốc, Chủng tộc & Trần cảnh giới, Kỷ Nguyên Chi Tử, Tiểu Sa Bàn Game Bào Tử, Hóa Thân Avatar, và Thu hoạch & Tài sản; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown, ```text hay ```) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
+        ]
+      : []),
+    ...(mvuEligibility.eligible && mvuEligibility.flavor === 'beast_tamer'
+      ? [
+          '5. Khi kết thúc lượt Ngự Thú Sư · Ngự Thú Đại Lục: BẮT BUỘC xuất đủ các dòng bảng trạng thái `🔮 [MINH KÍNH · NGỰ THÚ ĐẠI LỤC HUD]` dạng văn bản thuần từng dòng (đủ Thời gian/Khu vực, Vai trò/Cảnh giới, Hệ Hồn Hỏa/Thiên phú-Huyết mạch, 8 chỉ số STR·AGI·INT·CON·SPI·DEF·BLD·LUCK, HP/MP/Sanity & Năng lượng Minh Kính %, Tài nguyên Tinh Thạch/Tài sản, và Đội hình Sủng thú/Khế ước; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown, ```text hay ```) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
         ]
       : []),
     ...(isShowbizWorldForLyricPacing(state, mvuEligibility) ||
@@ -20603,6 +20668,9 @@ const VALID_WORLD_GENRES = new Set<WorldGenreId>([
   'scifi',
   'football',
   'webnovel',
+  'tycoon',
+  'sandbox_god',
+  'beast_tamer',
 ]);
 
 const VALID_DRAMA_LEVELS = new Set<DramaLevel>(['chill', 'balanced', 'intense']);
@@ -20666,7 +20734,17 @@ export async function generateWorldSetupWithAi(options: {
                           ? mergeWithFootballBuiltInLorebook(filteredSetupLorebook)
                           : preferredGenre === 'webnovel'
                             ? mergeWithWebnovelBuiltInLorebook(filteredSetupLorebook)
-                            : filteredSetupLorebook;
+                            : preferredGenre === 'tycoon'
+                              ? mergeWithTycoonBuiltInLorebook(filteredSetupLorebook)
+                              : preferredGenre === 'sandbox_god'
+                                ? mergeWithSandboxCreatorBuiltInLorebook(
+                                    filteredSetupLorebook,
+                                  )
+                                : preferredGenre === 'beast_tamer'
+                                  ? mergeWithBeastTamerBuiltInLorebook(
+                                      filteredSetupLorebook,
+                                    )
+                                  : filteredSetupLorebook;
   const lorebookPayload = buildLorebookWorldSetupBlock(effectiveSetupLorebook);
   const hasLorebook = lorebookPayload.includedCount > 0;
   const rawCleanIdea = (idea || '').trim().slice(0, WORLD_SETUP_IDEA_MAX_CHARS);
@@ -20718,6 +20796,12 @@ export async function generateWorldSetupWithAi(options: {
       'EA SPORTS FC 26: World Football & Showbiz Career — sự nghiệp cầu thủ bóng đá chuyên nghiệp 2026 tại Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League, World Cup 2026 & ĐTQG; dùng 100% cầu thủ/HLV/agent/nhà báo đời thật, OVR/POT, 6 chỉ số FC 26, PlayStyles+, FC IQ Roles, Hype & Showbiz thượng lưu (football)',
     webnovel:
       'Theo Đuổi Ước Mơ Tại Khởi Điểm 1.3 (Văn Học Mạng) — mô phỏng sự nghiệp tác giả tiểu thuyết mạng tại Trung Quốc (Khởi Điểm, Tấn Giang, Phiên Xoay, Phi Lư, Túng Hoành, Thất Miêu): hai tầng Hiện Thực & Truyện Đang Viết, nhuận bút CNY (¥), hệ thống ký hợp đồng, đề cử Tam Giang/VIP, biên tập viên Mật Ong, trợ lý Bánh Rán/Thang Viên & cộng đồng độc giả (webnovel)',
+    tycoon:
+      'Thương Trường · Đế Chế Tài Chính & Công Nghệ — xây dựng đế chế công nghệ/tài chính toàn cầu (Silicon Valley, Phố Wall, Seoul, Thượng Hải, Việt Nam), gọi vốn, chứng khoán, M&A, đầu tư Showbiz/Bóng đá/Esports/IP & giới thượng lưu đời thật (tycoon)',
+    sandbox_god:
+      'Chăn Nuôi Toàn Nhân Loại · Sa Bàn Sáng Thế — chủ nhân Trùng Sào Phó Não ở vườn đồi 100 mẫu Đồng Thành với ¥40,000 tệ vốn thực tế, sáng thế Đại Sa Bàn (Babylon/Vu Sư/Tu Tiên, gia tốc 100x/10.000x/1:1), mở Tiểu Sa Bàn "Bào Tử Tiến Hóa" kéo game thủ Đệ Tứ Thiên Tai, giới hạn 5 Slot Gene & thang cảnh giới Cấp 1–12 (sandbox_god)',
+    beast_tamer:
+      'Ngự Thú Sư · Ngự Thú Đại Lục — năm 30001 Kỷ Nguyên Sinh Tồn, nhập vai Ngự Thú Sư dùng Bio-AI Minh Kính soi 8 chỉ số & tiến hóa Sủng thú hoặc Dị Thú Bản Thể mang Tự Thân Minh Giám thôn phệ huyết mạch, 17 Hệ Nguyên Tố & Cộng hưởng Nguyên tố tại Vùng An Toàn / Điểm Trung Lập / Hoang Khu & Vùng Zero (beast_tamer)',
   };
 
   const isDetailedPrompt = cleanIdea.length >= 260 || hasLorebook;
@@ -20775,7 +20859,7 @@ export async function generateWorldSetupWithAi(options: {
     '\nHãy trả về JSON đúng cấu trúc sau:\n' +
     '{\n' +
     '  "worldName": "Tên thế giới / phiên chơi gợi cảm hứng, bám sát tên gọi trong thiết lập & Lorebook nếu có",\n' +
-    '  "genre": "different_life | slice_of_life | showbiz | football | webnovel | hong_kong | esports | hunter_jujutsu | court_intrigue | dong_kinh | ancient | xianxia | xuanhuan | one_piece | pokemon | apocalypse | urban | fantasy | scifi",\n' +
+    '  "genre": "different_life | slice_of_life | showbiz | football | webnovel | tycoon | sandbox_god | beast_tamer | hong_kong | esports | hunter_jujutsu | court_intrigue | dong_kinh | ancient | xianxia | xuanhuan | one_piece | pokemon | apocalypse | urban | fantasy | scifi",\n' +
     `  "setting": "${settingGuidance}",\n` +
     `  "rules": "${rulesGuidance}",\n` +
     '  "atmosphere": "Không khí, ánh sáng và tông màu chủ đạo (1-3 câu giàu sắc thái)",\n' +
@@ -20902,9 +20986,12 @@ export async function generateWorldSetupWithAi(options: {
       scifi: 2099,
       football: 2026,
       webnovel: 2024,
+      tycoon: 2026,
+      sandbox_god: 2024,
+      beast_tamer: 30001,
     };
     const defaultYear = defaultYearByGenre[genre] ?? 2025;
-    const year = clampInt(clk.year, 1, 9999, defaultYear);
+    const year = clampInt(clk.year, 1, 99999, defaultYear);
     const month = clampInt(clk.month, 1, 12, 6);
     const day = clampInt(clk.day, 1, 28, 15);
     const hour = clampInt(clk.hour, 0, 23, 20);

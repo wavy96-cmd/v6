@@ -43,6 +43,18 @@ export function formatFootballCashEur(eur: number): string {
   return `€${n.toLocaleString('en-US')}`;
 }
 
+export function computeDefaultFootballCashBalance(
+  weeklyWageEurK: number,
+): number {
+  const cleanWageK = Number.isFinite(weeklyWageEurK)
+    ? Math.max(1, Math.min(5000, Math.round(weeklyWageEurK)))
+    : 35;
+  // 16 weeks of savings (right in the middle of 12x–20x weekly wage)
+  const proportionalCash = cleanWageK * 1000 * 16;
+  const minStarTierCash = cleanWageK >= 100 ? 1_500_000 : 10_000;
+  return Math.max(minStarTierCash, Math.min(2_000_000_000, proportionalCash));
+}
+
 function parseMoneyEur(val: unknown, fallback = 0): number {
   if (typeof val === 'number' && Number.isFinite(val)) {
     return Math.max(0, Math.round(val));
@@ -73,6 +85,8 @@ function parseMoneyEur(val: unknown, fallback = 0): number {
 export function createDefaultFootballMeta(
   overrides?: Partial<MvuFootballMeta>,
 ): MvuFootballMeta {
+  const weeklyWageEurK = clampInt(overrides?.weeklyWageEurK, 1, 5000, 35);
+  const defaultCashBalance = computeDefaultFootballCashBalance(weeklyWageEurK);
   const baseStats: MvuFootballStats = {
     pac: 76,
     sho: 72,
@@ -114,8 +128,13 @@ export function createDefaultFootballMeta(
     managerRatingPct: clampInt(overrides?.managerRatingPct, 0, 100, 62),
     squadRoleStatus: overrides?.squadRoleStatus || 'Xoay tua / Dự bị chiến lược',
     marketValueEurM: clampFloat(overrides?.marketValueEurM, 0.1, 500, 12, 1),
-    weeklyWageEurK: clampInt(overrides?.weeklyWageEurK, 1, 5000, 35),
-    cashBalance: clampInt(overrides?.cashBalance, 0, 2_000_000_000, 45000),
+    weeklyWageEurK,
+    cashBalance: clampInt(
+      overrides?.cashBalance,
+      0,
+      2_000_000_000,
+      defaultCashBalance,
+    ),
     assets:
       overrides?.assets ||
       overrides?.residenceAndAssets ||
@@ -221,11 +240,23 @@ export function sanitizeMvuFootballMeta(
     managerRatingPct: clampInt(obj.managerRatingPct, 0, 100, base.managerRatingPct),
     squadRoleStatus: safeText(obj.squadRoleStatus, base.squadRoleStatus, 80),
     marketValueEurM: clampFloat(obj.marketValueEurM, 0.1, 500, base.marketValueEurM, 1),
-    weeklyWageEurK: clampInt(obj.weeklyWageEurK, 1, 5000, base.weeklyWageEurK),
-    cashBalance: parseMoneyEur(
-      obj.cashBalance ?? obj.bankBalance,
-      base.cashBalance ?? 45000,
-    ),
+    weeklyWageEurK: (() => {
+      return clampInt(obj.weeklyWageEurK, 1, 5000, base.weeklyWageEurK);
+    })(),
+    cashBalance: (() => {
+      const resolvedWageK = clampInt(
+        obj.weeklyWageEurK,
+        1,
+        5000,
+        base.weeklyWageEurK,
+      );
+      const fallbackCash =
+        typeof fallback?.cashBalance === 'number' &&
+        Number.isFinite(fallback.cashBalance)
+          ? fallback.cashBalance
+          : computeDefaultFootballCashBalance(resolvedWageK);
+      return parseMoneyEur(obj.cashBalance ?? obj.bankBalance, fallbackCash);
+    })(),
     assets: safeText(
       obj.assets ?? obj.residenceAndAssets,
       base.assets || base.residenceAndAssets,
@@ -280,7 +311,10 @@ export function mergeMvuFootballMeta(
       typeof incoming.cashBalance === 'number' &&
       Number.isFinite(incoming.cashBalance)
         ? incoming.cashBalance
-        : prev.cashBalance ?? 45000,
+        : prev.cashBalance ??
+          computeDefaultFootballCashBalance(
+            incoming.weeklyWageEurK ?? prev.weeklyWageEurK,
+          ),
     assets:
       incoming.assets ||
       prev.assets ||
@@ -515,7 +549,10 @@ export function parseFootballCareerHudFromText(
       if (cashMatch?.[1]?.trim()) {
         patch.cashBalance = parseMoneyEur(
           cashMatch[1],
-          prev?.cashBalance ?? 45000,
+          prev?.cashBalance ??
+            computeDefaultFootballCashBalance(
+              patch.weeklyWageEurK ?? prev?.weeklyWageEurK ?? 35,
+            ),
         );
       }
       const assetsMatch = line.match(/Tài\s*sản\s*:\s*(.+)$/i);
@@ -577,7 +614,13 @@ export function parseFootballCareerHudFromText(
     }
   }
 
-  const base = createDefaultFootballMeta(prev);
+  const resolvedWageForBase = patch.weeklyWageEurK ?? prev?.weeklyWageEurK;
+  const base = createDefaultFootballMeta({
+    ...(prev || {}),
+    ...(resolvedWageForBase !== undefined
+      ? { weeklyWageEurK: resolvedWageForBase }
+      : {}),
+  });
   return sanitizeMvuFootballMeta(
     {
       ...base,

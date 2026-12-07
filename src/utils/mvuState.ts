@@ -97,11 +97,52 @@ import type {
   MvuFootballMeta,
   MvuHongKongMeta,
   MvuHunterMeta,
+  BeastTamerProfile,
+  MvuBeastTamerMeta,
   MvuPokemonMeta,
+  MvuSandboxGodMeta,
+  MvuTycoonMeta,
   MvuWebnovelMeta,
   PokemonStarterProfile,
+  SandboxGodProfile,
+  TycoonProfile,
   WebnovelProfile,
 } from '../types/ark';
+import {
+  createDefaultBeastTamerMeta,
+  formatBeastTamerSpiritStones,
+  mergeMvuBeastTamerMeta,
+  parseBeastTamerHudFromText,
+  sanitizeMvuBeastTamerMeta,
+  syncBeastTamerSnapshotFromMeta,
+} from './beastTamerMvuHelper';
+import { normalizeBeastTamerProfile } from '../data/beastTamerBuiltInLorebook';
+import {
+  createDefaultSandboxGodMeta,
+  formatSandboxGodRmb,
+  mergeMvuSandboxGodMeta,
+  parseSandboxGodHudFromText,
+  sanitizeMvuSandboxGodMeta,
+  syncSandboxGodSnapshotFromMeta,
+} from './sandboxGodMvuHelper';
+import {
+  getSandboxGodStagePreset,
+  normalizeSandboxGodProfile,
+} from '../data/sandboxCreatorBuiltInLorebook';
+import {
+  createDefaultTycoonMeta,
+  formatTycoonCompactUsd,
+  formatTycoonCurrencyLabel,
+  formatTycoonUsd,
+  mergeMvuTycoonMeta,
+  parseTycoonHudFromText,
+  sanitizeMvuTycoonMeta,
+  syncTycoonSnapshotFromMeta,
+} from './tycoonMvuHelper';
+import {
+  getTycoonOriginPreset,
+  normalizeTycoonProfile,
+} from '../data/tycoonBuiltInLorebook';
 import {
   createDefaultWebnovelMeta,
   mergeMvuWebnovelMeta,
@@ -114,7 +155,10 @@ import {
   getWebnovelStylePackage,
 } from '../data/webnovelBuiltInLorebook';
 import {
+  computeDefaultFootballCashBalance,
   createDefaultFootballMeta,
+  formatFootballCashEur,
+  formatFootballWageEurK,
   mergeMvuFootballMeta,
   parseFootballCareerHudFromText,
   sanitizeMvuFootballMeta,
@@ -215,6 +259,9 @@ export type MvuGenreFlavor =
   | 'cyberpunk'
   | 'football'
   | 'webnovel'
+  | 'tycoon'
+  | 'sandbox_god'
+  | 'beast_tamer'
   | 'modern_life'
   | 'western_fantasy';
 
@@ -2032,6 +2079,42 @@ export function getMvuFlavorMeta(flavor: MvuGenreFlavor): MvuFlavorMeta {
       relUnit: 'nhân mạch',
     };
   }
+  if (flavor === 'tycoon') {
+    return {
+      panelTitle: 'THƯƠNG TRƯỜNG · ĐẾ CHẾ TÀI CHÍNH & CÔNG NGHỆ',
+      badgeLabel: 'Tycoon',
+      buttonTitle:
+        'Mở Hồ Sơ Đế Chế Tài Chính & Công Nghệ (Tiền mặt $, Net Worth, Định giá Doanh nghiệp, Danh mục M&A, Tài sản thượng lưu & Kèo Hệ Thống)',
+      buttonAriaLabel: 'Mở MVU Thương Trường Đế Chế Tài Chính & Công Nghệ',
+      techUnit: 'thương vụ',
+      itemUnit: 'tài sản',
+      relUnit: 'nhân mạch',
+    };
+  }
+  if (flavor === 'sandbox_god') {
+    return {
+      panelTitle: 'TRÙNG SÀO PHÓ NÃO · SÁNG THẾ SA BÀN',
+      badgeLabel: 'Sáng Thế',
+      buttonTitle:
+        'Mở Giao Diện Trùng Sào Phó Não & Sáng Thế Sa Bàn (Ký chủ, 5 Slot Gene, Đại Sa Bàn, Kỷ Nguyên Chi Tử, Tiểu Sa Bàn Game Bào Tử & Thu hoạch)',
+      buttonAriaLabel: 'Mở MVU Trùng Sào Phó Não & Sáng Thế Sa Bàn',
+      techUnit: 'gen / công pháp',
+      itemUnit: 'thu hoạch',
+      relUnit: 'kỷ nguyên chi tử',
+    };
+  }
+  if (flavor === 'beast_tamer') {
+    return {
+      panelTitle: 'MINH KÍNH · NGỰ THÚ ĐẠI LỤC',
+      badgeLabel: 'Minh Kính',
+      buttonTitle:
+        'Mở Giao Diện Minh Kính Ngự Thú Đại Lục (Bản thể & Chỉ số, Đội hình Sủng thú & Lộ trình Diễn hóa, Kho Tinh Thạch & Tài sản)',
+      buttonAriaLabel: 'Mở MVU Minh Kính Ngự Thú Đại Lục',
+      techUnit: 'hệ / thiên phú',
+      itemUnit: 'tài sản / lõi',
+      relUnit: 'sủng thú / khế ước',
+    };
+  }
   if (flavor === 'modern_life') {
     return {
       panelTitle: 'HỒ SƠ ĐỜI SỐNG & TÀI SẢN · ĐÔ THỊ HIỆN ĐẠI',
@@ -2107,6 +2190,15 @@ const FOOTBALL_HINT_RE =
 const WEBNOVEL_HINT_RE =
   /(?:theo\s*đuổi\s*ước\s*mơ\s*tại\s*khởi\s*điểm|khởi\s*điểm\s*trung\s*văn\s*võng|tấn\s*giang\s*văn\s*học\s*thành|phiên\s*xoay\s*tiểu\s*thuyết|thất\s*miêu\s*tiểu\s*thuyết|phi\s*lư\s*tiểu\s*thuyết|túng\s*hoành\s*trung\s*văn\s*võng|biên\s*tập\s*viên\s*mật\s*ong|hồ\s*sơ\s*tác\s*giả\s*&\s*sáng\s*tác|văn\s*học\s*mạng)/i;
 
+const TYCOON_HINT_RE =
+  /(?:thương\s*trường\s*[·|]\s*đế\s*chế|đế\s*chế\s*tài\s*chính|cá\s*mập\s*quỹ\s*đầu\s*tư|chaebol|kỳ\s*lân\s*công\s*nghệ|tài\s*sản\s*ròng|net\s*worth|thâu\s*tóm\s*m&a|bán\s*khống|hệ\s*thống\s*dắt\s*mối)/i;
+
+const SANDBOX_GOD_HINT_RE =
+  /(?:chăn\s*nuôi\s*toàn\s*nhân\s*loại|sa\s*bàn\s*sáng\s*thế|trùng\s*sào\s*phó\s*não|bào\s*tử\s*tiến\s*hóa|tiểu\s*sa\s*bàn|đại\s*sa\s*bàn|màn\s*chắn\s*sinh\s*học|5\s*slot\s*gene|tạp\s*chất\s*hương\s*hỏa|đệ\s*tứ\s*thiên\s*tai|vườn\s*đồi\s*100\s*mẫu|đồng\s*thành)/i;
+
+const BEAST_TAMER_HINT_RE =
+  /(?:ngự\s*thú\s*đại\s*lục|ngự\s*thú\s*sư|dị\s*thú\s*bản\s*thể|hệ\s*thống\s*minh\s*kính|tự\s*thân\s*minh\s*giám|hồn\s*ấn|hồn\s*hỏa|sủng\s*thú|hoang\s*khu|vạn\s*bảo\s*các|quy\s*giáp\s*thành|von\s*draco|vùng\s*zero|năm\s*30001)/i;
+
 const MODERN_NON_MVU_GENRES = new Set([
   'slice_of_life',
   'urban',
@@ -2153,6 +2245,9 @@ function detectMvuFlavorFromTurns(
     const snap = turns[i]?.mvuState;
     if (!snap || typeof snap !== 'object') continue;
     if (snap.showbiz) return 'showbiz';
+    if (snap.beastTamer) return 'beast_tamer';
+    if (snap.sandboxGod) return 'sandbox_god';
+    if (snap.tycoon) return 'tycoon';
     if (snap.webnovel) return 'webnovel';
     if (snap.football) return 'football';
     if (snap.pokemon) return 'pokemon';
@@ -2232,6 +2327,18 @@ export function getMvuEligibility(state?: ArkState | null): MvuEligibility {
 
   if (genre === 'pokemon' || (!genre && POKEMON_HINT_RE.test(genreLabel))) {
     return { eligible: true, flavor: 'pokemon' };
+  }
+
+  if (genre === 'beast_tamer' || (!genre && BEAST_TAMER_HINT_RE.test(genreLabel))) {
+    return { eligible: true, flavor: 'beast_tamer' };
+  }
+
+  if (genre === 'sandbox_god' || (!genre && SANDBOX_GOD_HINT_RE.test(genreLabel))) {
+    return { eligible: true, flavor: 'sandbox_god' };
+  }
+
+  if (genre === 'tycoon' || (!genre && TYCOON_HINT_RE.test(genreLabel))) {
+    return { eligible: true, flavor: 'tycoon' };
   }
 
   if (genre === 'webnovel' || (!genre && WEBNOVEL_HINT_RE.test(genreLabel))) {
@@ -2341,6 +2448,27 @@ export function getMvuEligibility(state?: ArkState | null): MvuEligibility {
     POKEMON_HINT_RE.test(worldCoreText)
   ) {
     return { eligible: true, flavor: 'pokemon' };
+  }
+
+  if (
+    (!genre || MODERN_NON_MVU_GENRES.has(genre)) &&
+    BEAST_TAMER_HINT_RE.test(worldCoreText)
+  ) {
+    return { eligible: true, flavor: 'beast_tamer' };
+  }
+
+  if (
+    (!genre || MODERN_NON_MVU_GENRES.has(genre)) &&
+    SANDBOX_GOD_HINT_RE.test(worldCoreText)
+  ) {
+    return { eligible: true, flavor: 'sandbox_god' };
+  }
+
+  if (
+    (!genre || MODERN_NON_MVU_GENRES.has(genre)) &&
+    TYCOON_HINT_RE.test(worldCoreText)
+  ) {
+    return { eligible: true, flavor: 'tycoon' };
   }
 
   if (
@@ -5461,6 +5589,46 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     webnovel = sanitizeMvuWebnovelMeta(rawWebnovel);
   }
 
+  // Optional Tycoon Empire (Thương Trường · Đế Chế Tài Chính & Công Nghệ) metadata
+  let tycoon: MvuTycoonMeta | undefined;
+  const rawTycoon =
+    root.tycoon && typeof root.tycoon === 'object'
+      ? (root.tycoon as Record<string, unknown>)
+      : root.tycoonEmpire && typeof root.tycoonEmpire === 'object'
+        ? (root.tycoonEmpire as Record<string, unknown>)
+        : null;
+  if (rawTycoon) {
+    tycoon = sanitizeMvuTycoonMeta(rawTycoon);
+  }
+
+  // Optional Sandbox God (Chăn Nuôi Toàn Nhân Loại · Sa Bàn Sáng Thế) metadata
+  let sandboxGod: MvuSandboxGodMeta | undefined;
+  const rawSandboxGod =
+    root.sandboxGod && typeof root.sandboxGod === 'object'
+      ? (root.sandboxGod as Record<string, unknown>)
+      : root.sandbox_god && typeof root.sandbox_god === 'object'
+        ? (root.sandbox_god as Record<string, unknown>)
+        : root.trungSao && typeof root.trungSao === 'object'
+          ? (root.trungSao as Record<string, unknown>)
+          : null;
+  if (rawSandboxGod) {
+    sandboxGod = sanitizeMvuSandboxGodMeta(rawSandboxGod);
+  }
+
+  // Optional Beast Tamer (Ngự Thú Sư · Ngự Thú Đại Lục) metadata
+  let beastTamer: MvuBeastTamerMeta | undefined;
+  const rawBeastTamer =
+    root.beastTamer && typeof root.beastTamer === 'object'
+      ? (root.beastTamer as Record<string, unknown>)
+      : root.beast_tamer && typeof root.beast_tamer === 'object'
+        ? (root.beast_tamer as Record<string, unknown>)
+        : root.minhKinh && typeof root.minhKinh === 'object'
+          ? (root.minhKinh as Record<string, unknown>)
+          : null;
+  if (rawBeastTamer) {
+    beastTamer = sanitizeMvuBeastTamerMeta(rawBeastTamer);
+  }
+
   // Optional Modern Life (slice_of_life / urban) metadata
   let modernLife: MvuModernLifeMeta | undefined;
   const rawModernLife =
@@ -5495,6 +5663,9 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     showbiz ||
       football ||
       webnovel ||
+      tycoon ||
+      sandboxGod ||
+      beastTamer ||
       pokemon ||
       hongKong ||
       esports ||
@@ -5525,6 +5696,9 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     showbiz ||
     football ||
     webnovel ||
+    tycoon ||
+    sandboxGod ||
+    beastTamer ||
     pokemon ||
     hongKong ||
     esports ||
@@ -5557,6 +5731,9 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     !showbiz &&
     !football &&
     !webnovel &&
+    !tycoon &&
+    !sandboxGod &&
+    !beastTamer &&
     !pokemon &&
     !hongKong &&
     !esports &&
@@ -5582,6 +5759,12 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
   // Ensure vitals.currency stays populated from genre-specific ledgers when omitted
   const derivedCurrency =
     vitals?.currency ||
+    (beastTamer
+      ? beastTamer.spiritStoneLabel ||
+        formatBeastTamerSpiritStones(beastTamer.cashBalance)
+      : undefined) ||
+    (sandboxGod ? formatSandboxGodRmb(sandboxGod.cashBalance) : undefined) ||
+    (tycoon ? formatTycoonCurrencyLabel(tycoon) : undefined) ||
     hongKong?.cashLabel ||
     esports?.cashLabel ||
     esports?.salaryLabel ||
@@ -5614,6 +5797,9 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
     ...(showbiz ? { showbiz } : {}),
     ...(football ? { football } : {}),
     ...(webnovel ? { webnovel } : {}),
+    ...(tycoon ? { tycoon } : {}),
+    ...(sandboxGod ? { sandboxGod } : {}),
+    ...(beastTamer ? { beastTamer } : {}),
     ...(pokemon ? { pokemon } : {}),
     ...(hongKong ? { hongKong } : {}),
     ...(esports ? { esports } : {}),
@@ -5635,6 +5821,27 @@ export function sanitizeMvuSnapshot(raw: unknown): MvuSnapshot | null {
         snapshot: baseSnapshot,
         mcName: baseSnapshot.destiny?.name || baseSnapshot.destiny?.title || '',
       }).snapshot || baseSnapshot
+    );
+  }
+  if (beastTamer) {
+    return syncBeastTamerSnapshotFromMeta(
+      beastTamer,
+      baseSnapshot,
+      baseSnapshot.destiny?.name,
+    );
+  }
+  if (sandboxGod) {
+    return syncSandboxGodSnapshotFromMeta(
+      sandboxGod,
+      baseSnapshot,
+      baseSnapshot.destiny?.name,
+    );
+  }
+  if (tycoon) {
+    return syncTycoonSnapshotFromMeta(
+      tycoon,
+      baseSnapshot,
+      baseSnapshot.destiny?.name,
     );
   }
   if (webnovel) {
@@ -5731,6 +5938,9 @@ export function extractMvuStateFromText(
     differentLifeProfile?: DifferentLifeProfile | null;
     cyberpunkProfile?: CyberpunkProfile | null;
     webnovelProfile?: WebnovelProfile | null;
+    tycoonProfile?: TycoonProfile | null;
+    sandboxGodProfile?: SandboxGodProfile | null;
+    beastTamerProfile?: BeastTamerProfile | null;
   },
 ): MvuSnapshot | null {
   try {
@@ -5892,6 +6102,16 @@ export function extractMvuStateFromText(
       /✍️?\s*\[KHỞI\s*ĐIỂM\s*[·|]\s*HỒ\s*SƠ\s*TÁC\s*GIẢ\s*&\s*SÁNG\s*TÁC\s*HUD\]/i.test(
         withoutDrafts,
       );
+    const hasTycoonHud =
+      /💼?\s*\[TYCOON\s*[·|]\s*ĐẾ\s*CHẾ\s*TÀI\s*CHÍNH/i.test(withoutDrafts);
+    const hasSandboxGodHud =
+      /🧬?\s*\[TRÙNG\s*SÀO\s*PHÓ\s*NÃO(?:\s*[·|]\s*SÁNG\s*THẾ\s*SA\s*BÀN)?\s*HUD\]/i.test(
+        withoutDrafts,
+      );
+    const hasBeastTamerHud =
+      /🔮?\s*\[MINH\s*KÍNH(?:\s*[·|]\s*NGỰ\s*THÚ\s*ĐẠI\s*LỤC)?\s*HUD\]/i.test(
+        withoutDrafts,
+      );
 
     let parsedFromJson: MvuSnapshot | null = null;
     if (/<mvu_state\b/i.test(withoutDrafts)) {
@@ -5948,12 +6168,62 @@ export function extractMvuStateFromText(
           )
         : undefined;
 
+    const tycoonHudMeta =
+      hasTycoonHud || options?.flavor === 'tycoon'
+        ? parseTycoonHudFromText(
+            withoutDrafts,
+            parsedFromJson?.tycoon ||
+              options?.previousMvu?.tycoon ||
+              (options?.tycoonProfile
+                ? createDefaultTycoonMeta(options.tycoonProfile)
+                : null),
+            options?.tycoonProfile,
+          )
+        : undefined;
+
+    const sandboxGodHudMeta =
+      hasSandboxGodHud || options?.flavor === 'sandbox_god'
+        ? parseSandboxGodHudFromText(
+            withoutDrafts,
+            parsedFromJson?.sandboxGod ||
+              options?.previousMvu?.sandboxGod ||
+              (options?.sandboxGodProfile
+                ? createDefaultSandboxGodMeta(options.sandboxGodProfile)
+                : null),
+          )
+        : undefined;
+
+    const beastTamerHudMeta =
+      hasBeastTamerHud || options?.flavor === 'beast_tamer'
+        ? parseBeastTamerHudFromText(
+            withoutDrafts,
+            parsedFromJson?.beastTamer ||
+              options?.previousMvu?.beastTamer ||
+              (options?.beastTamerProfile
+                ? createDefaultBeastTamerMeta(options.beastTamerProfile)
+                : null),
+          )
+        : undefined;
+
     if (parsedFromJson) {
       if (hudMeta) {
+        const mergedFootball =
+          mergeMvuFootballMeta(parsedFromJson.football, hudMeta) || hudMeta;
+        const syncedCash =
+          mergedFootball.cashBalance ??
+          computeDefaultFootballCashBalance(mergedFootball.weeklyWageEurK);
         return {
           ...parsedFromJson,
-          football:
-            mergeMvuFootballMeta(parsedFromJson.football, hudMeta) || hudMeta,
+          vitals: {
+            ...(parsedFromJson.vitals || { hp: { current: 100, max: 100 } }),
+            condition:
+              parsedFromJson.vitals?.condition || mergedFootball.sharpnessLabel,
+            currency: `Số dư ${formatFootballCashEur(syncedCash)} · ${formatFootballWageEurK(mergedFootball.weeklyWageEurK)}`,
+            reputation:
+              parsedFromJson.vitals?.reputation ||
+              `Hype ${mergedFootball.hypePct}% · ${mergedFootball.fansLabel}`,
+          },
+          football: mergedFootball,
         };
       }
       if (webnovelHudMeta) {
@@ -5966,7 +6236,79 @@ export function extractMvuStateFromText(
           options?.mcName,
         );
       }
+      if (tycoonHudMeta) {
+        const mergedTy =
+          mergeMvuTycoonMeta(parsedFromJson.tycoon, tycoonHudMeta) ||
+          tycoonHudMeta;
+        return syncTycoonSnapshotFromMeta(
+          mergedTy,
+          parsedFromJson,
+          options?.mcName,
+        );
+      }
+      if (sandboxGodHudMeta) {
+        const mergedSg =
+          mergeMvuSandboxGodMeta(parsedFromJson.sandboxGod, sandboxGodHudMeta) ||
+          sandboxGodHudMeta;
+        return syncSandboxGodSnapshotFromMeta(
+          mergedSg,
+          parsedFromJson,
+          options?.mcName,
+        );
+      }
+      if (beastTamerHudMeta) {
+        const mergedBt =
+          mergeMvuBeastTamerMeta(parsedFromJson.beastTamer, beastTamerHudMeta) ||
+          beastTamerHudMeta;
+        return syncBeastTamerSnapshotFromMeta(
+          mergedBt,
+          parsedFromJson,
+          options?.mcName,
+        );
+      }
       return parsedFromJson;
+    }
+
+    if (beastTamerHudMeta) {
+      const btClosedOrComplete =
+        !options?.requireClosed ||
+        /🐾\s*Đội\s*hình\s*Sủng\s*thú/i.test(withoutDrafts) ||
+        /<\/mvu_state\s*>|<lk_choices\b/i.test(withoutDrafts);
+      if (btClosedOrComplete) {
+        return syncBeastTamerSnapshotFromMeta(
+          beastTamerHudMeta,
+          options?.previousMvu,
+          options?.mcName,
+        );
+      }
+    }
+
+    if (sandboxGodHudMeta) {
+      const sgClosedOrComplete =
+        !options?.requireClosed ||
+        /📦\s*Thu\s*hoạch\s*&\s*Tài\s*sản\s*:/i.test(withoutDrafts) ||
+        /<\/mvu_state\s*>|<lk_choices\b/i.test(withoutDrafts);
+      if (sgClosedOrComplete) {
+        return syncSandboxGodSnapshotFromMeta(
+          sandboxGodHudMeta,
+          options?.previousMvu,
+          options?.mcName,
+        );
+      }
+    }
+
+    if (tycoonHudMeta) {
+      const tyClosedOrComplete =
+        !options?.requireClosed ||
+        /❤️\s*Quan\s*hệ\s*&\s*Nhân\s*mạch\s*:/i.test(withoutDrafts) ||
+        /<\/mvu_state\s*>|<lk_choices\b/i.test(withoutDrafts);
+      if (tyClosedOrComplete) {
+        return syncTycoonSnapshotFromMeta(
+          tycoonHudMeta,
+          options?.previousMvu,
+          options?.mcName,
+        );
+      }
     }
 
     if (webnovelHudMeta) {
@@ -5990,6 +6332,9 @@ export function extractMvuStateFromText(
         /<\/mvu_state\s*>|<lk_choices\b/i.test(withoutDrafts);
       if (hudClosedOrComplete) {
         const basePrev = options?.previousMvu;
+        const resolvedCash =
+          hudMeta.cashBalance ??
+          computeDefaultFootballCashBalance(hudMeta.weeklyWageEurK);
         const relsFromHud: MvuRelationItem[] = (
           hudMeta.featuredRelationships || []
         ).map((r) => ({
@@ -6015,7 +6360,7 @@ export function extractMvuStateFromText(
             ...(basePrev?.vitals || {}),
             hp: basePrev?.vitals?.hp || { current: 100, max: 100 },
             condition: hudMeta.sharpnessLabel,
-            currency: `Số dư €${(hudMeta.cashBalance ?? 45000).toLocaleString('en-US')} · €${hudMeta.weeklyWageEurK.toLocaleString('en-US')}K/tuần`,
+            currency: `Số dư ${formatFootballCashEur(resolvedCash)} · ${formatFootballWageEurK(hudMeta.weeklyWageEurK)}`,
             reputation: `Hype ${hudMeta.hypePct}% · ${hudMeta.fansLabel}`,
           },
           techniques: basePrev?.techniques || [],
@@ -7279,6 +7624,9 @@ const MODERN_SCRUB_GENRES = new Set([
   'pokemon',
   'football',
   'webnovel',
+  'tycoon',
+  'sandbox_god',
+  'beast_tamer',
 ]);
 
 /**
@@ -7356,6 +7704,9 @@ export function sanitizeTurnsMvuSnapshots(
       !working.pokemon &&
       !working.football &&
       !working.webnovel &&
+      !working.tycoon &&
+      !working.sandboxGod &&
+      !working.beastTamer &&
       !working.showbiz &&
       !isShowbizSave
     ) {
@@ -7370,6 +7721,9 @@ export function sanitizeTurnsMvuSnapshots(
       !working.showbiz &&
       !working.football &&
       !working.webnovel &&
+      !working.tycoon &&
+      !working.sandboxGod &&
+      !working.beastTamer &&
       !working.pokemon &&
       !working.hongKong &&
       !working.esports &&
@@ -7728,6 +8082,33 @@ export function mergeMvuSnapshotPreservingHistory(options: {
         pokemonStarter,
       );
       return syncedMeta ? { ...incoming, pokemon: syncedMeta } : incoming;
+    }
+    if (flavor === 'tycoon') {
+      return incoming.tycoon
+        ? syncTycoonSnapshotFromMeta(
+            incoming.tycoon,
+            incoming,
+            mcName || incoming.destiny?.name,
+          )
+        : incoming;
+    }
+    if (flavor === 'sandbox_god') {
+      return incoming.sandboxGod
+        ? syncSandboxGodSnapshotFromMeta(
+            incoming.sandboxGod,
+            incoming,
+            mcName || incoming.destiny?.name,
+          )
+        : incoming;
+    }
+    if (flavor === 'beast_tamer') {
+      return incoming.beastTamer
+        ? syncBeastTamerSnapshotFromMeta(
+            incoming.beastTamer,
+            incoming,
+            mcName || incoming.destiny?.name,
+          )
+        : incoming;
     }
     if (
       flavor === 'football' ||
@@ -8408,6 +8789,15 @@ export function mergeMvuSnapshotPreservingHistory(options: {
     basePrev.webnovel,
     incoming.webnovel,
   );
+  const mergedTycoon = mergeMvuTycoonMeta(basePrev.tycoon, incoming.tycoon);
+  const mergedSandboxGod = mergeMvuSandboxGodMeta(
+    basePrev.sandboxGod,
+    incoming.sandboxGod,
+  );
+  const mergedBeastTamer = mergeMvuBeastTamerMeta(
+    basePrev.beastTamer,
+    incoming.beastTamer,
+  );
   const mergedModernLife = mergeMvuModernLifeMeta(
     basePrev.modernLife,
     incoming.modernLife,
@@ -8458,6 +8848,9 @@ export function mergeMvuSnapshotPreservingHistory(options: {
           ...(mergedShowbiz ? { showbiz: mergedShowbiz } : {}),
           ...(mergedFootball ? { football: mergedFootball } : {}),
           ...(mergedWebnovel ? { webnovel: mergedWebnovel } : {}),
+          ...(mergedTycoon ? { tycoon: mergedTycoon } : {}),
+          ...(mergedSandboxGod ? { sandboxGod: mergedSandboxGod } : {}),
+          ...(mergedBeastTamer ? { beastTamer: mergedBeastTamer } : {}),
           ...(mergedPokemon ? { pokemon: mergedPokemon } : {}),
           ...(mergedHongKong ? { hongKong: mergedHongKong } : {}),
           ...(mergedEsports ? { esports: mergedEsports } : {}),
@@ -8483,6 +8876,27 @@ export function mergeMvuSnapshotPreservingHistory(options: {
 
   if (flavor === 'showbiz') {
     return finalizeShowbizSnapshot(combinedSnapshot);
+  }
+  if (flavor === 'beast_tamer' && mergedBeastTamer) {
+    return syncBeastTamerSnapshotFromMeta(
+      mergedBeastTamer,
+      combinedSnapshot,
+      mcName || combinedSnapshot.destiny.name,
+    );
+  }
+  if (flavor === 'sandbox_god' && mergedSandboxGod) {
+    return syncSandboxGodSnapshotFromMeta(
+      mergedSandboxGod,
+      combinedSnapshot,
+      mcName || combinedSnapshot.destiny.name,
+    );
+  }
+  if (flavor === 'tycoon' && mergedTycoon) {
+    return syncTycoonSnapshotFromMeta(
+      mergedTycoon,
+      combinedSnapshot,
+      mcName || combinedSnapshot.destiny.name,
+    );
   }
   if (flavor === 'webnovel' && mergedWebnovel) {
     return syncWebnovelSnapshotFromMeta(
@@ -8512,8 +8926,25 @@ export function mergeMvuSnapshotPreservingHistory(options: {
       mcName || combinedSnapshot.destiny.name,
     );
   }
+  if (flavor === 'football') {
+    if (mergedFootball) {
+      const syncedCash =
+        mergedFootball.cashBalance ??
+        computeDefaultFootballCashBalance(mergedFootball.weeklyWageEurK);
+      return {
+        ...combinedSnapshot,
+        vitals: {
+          ...(combinedSnapshot.vitals || { hp: { current: 100, max: 100 } }),
+          currency: `Số dư ${formatFootballCashEur(syncedCash)} · ${formatFootballWageEurK(mergedFootball.weeklyWageEurK)}`,
+        },
+      };
+    }
+    return combinedSnapshot;
+  }
   if (
-    flavor === 'football' ||
+    flavor === 'beast_tamer' ||
+    flavor === 'sandbox_god' ||
+    flavor === 'tycoon' ||
     flavor === 'webnovel' ||
     flavor === 'pokemon' ||
     flavor === 'hong_kong' ||
@@ -8766,6 +9197,9 @@ export function buildMvuSystemPromptDirective(options: {
   differentLifeProfile?: DifferentLifeProfile;
   cyberpunkProfile?: CyberpunkProfile;
   webnovelProfile?: WebnovelProfile;
+  tycoonProfile?: TycoonProfile;
+  sandboxGodProfile?: SandboxGodProfile;
+  beastTamerProfile?: BeastTamerProfile;
   douluoEra?: DouluoEraId;
 }): string {
   const {
@@ -8780,6 +9214,9 @@ export function buildMvuSystemPromptDirective(options: {
     differentLifeProfile,
     cyberpunkProfile,
     webnovelProfile,
+    tycoonProfile,
+    sandboxGodProfile,
+    beastTamerProfile,
     douluoEra,
   } = options;
   const mcLabel = mcName.trim() || 'Nhân vật chính';
@@ -8833,6 +9270,9 @@ export function buildMvuSystemPromptDirective(options: {
         ...(previousMvu.douluo ? { douluo: previousMvu.douluo } : {}),
         ...(previousMvu.football ? { football: previousMvu.football } : {}),
         ...(previousMvu.webnovel ? { webnovel: previousMvu.webnovel } : {}),
+        ...(previousMvu.tycoon ? { tycoon: previousMvu.tycoon } : {}),
+        ...(previousMvu.sandboxGod ? { sandboxGod: previousMvu.sandboxGod } : {}),
+        ...(previousMvu.beastTamer ? { beastTamer: previousMvu.beastTamer } : {}),
         ...(previousMvu.modernLife ? { modernLife: previousMvu.modernLife } : {}),
         ...(previousMvu.fantasy ? { fantasy: previousMvu.fantasy } : {}),
         ...(previousMvu.showbiz
@@ -8860,7 +9300,13 @@ export function buildMvuSystemPromptDirective(options: {
     ? [
         flavor === 'showbiz'
           ? 'TRẠNG THÁI MVU SHOWBIZ CỦA LƯỢT TRƯỚC (giữ nguyên toàn bộ sản phẩm âm nhạc, hợp đồng, công ty, thương hiệu thời trang, lookbook thiết kế hợp lệ, BXH & Sao, cộng đồng Fan/Fandom, tài sản, gia đình & Bạn Bè còn hiệu lực; chỉ cập nhật những mục thay đổi trong lượt mới):'
-          : flavor === 'football'
+          : flavor === 'beast_tamer'
+            ? 'TRẠNG THÁI MINH KÍNH & NGỰ THÚ ĐẠI LỤC CỦA LƯỢT TRƯỚC (giữ nguyên Vai trò Ngự Thú Sư/Dị Thú Bản Thể, Khu vực, Cảnh giới, Hệ Nguyên tố, Thiên phú/Huyết mạch, 8 chỉ số STR/AGI/INT/CON/SPI/DEF/BLD/LUCK, HP/MP/Sanity, Năng lượng Minh Kính %, Tinh Thạch, Tài sản/Lõi Quái & Đội hình Sủng thú/Khế ước còn hiệu lực; chỉ cập nhật những mục thực tế thay đổi trong lượt mới):'
+            : flavor === 'sandbox_god'
+            ? 'TRẠNG THÁI TRÙNG SÀO PHÓ NÃO & SÁNG THẾ SA BÀN CỦA LƯỢT TRƯỚC (giữ nguyên Thời gian thực, Tiền mặt thực tế ¥, Tài sản vườn đồi Đồng Thành, Năng lượng Trùng Sào, Tạp chất hương hỏa %, Cảnh giới Ký chủ, 5 Slot Gene, thông số Đại Sa Bàn, Kỷ Nguyên Chi Tử, Tiểu Sa Bàn Game Bào Tử, Hóa Thân & Thu hoạch Gen/Công pháp còn hiệu lực; chỉ cập nhật những mục thực tế thay đổi trong lượt mới):'
+            : flavor === 'tycoon'
+            ? 'TRẠNG THÁI HỒ SƠ ĐẾ CHẾ TÀI CHÍNH & CÔNG NGHỆ CỦA LƯỢT TRƯỚC (giữ nguyên Chế độ Thực Chiến/Hệ Thống Dắt Mối, Xuất thân, Doanh nghiệp/Quỹ, Định giá, Tỷ lệ sở hữu %, Tiền mặt khả dụng $, Net Worth $, Danh mục & Thương vụ M&A, Tài sản thượng lưu, Kèo Hệ Thống & Nhân mạch còn hiệu lực; chỉ cập nhật những mục thực tế thay đổi trong lượt mới):'
+            : flavor === 'football'
             ? 'TRẠNG THÁI HỒ SƠ CẦU THỦ EA SPORTS FC 26 CỦA LƯỢT TRƯỚC (giữ nguyên CLB, Vị trí/FC IQ Role, OVR, POT, XP, 6 chỉ số PAC/SHO/PAS/DRI/DEF/PHY, Sharpness, PlayStyles+, Hype, Fan, Manager Rating, Giá trị chuyển nhượng, Lương tuần, Số dư tài khoản €, Tài sản sở hữu, Thống kê mùa giải, Tình cảm/Hẹn hò, Gia đình/Hậu phương & Quan hệ nổi bật; chỉ cập nhật những mục thực tế thay đổi trong lượt mới):'
             : flavor === 'webnovel'
               ? 'TRẠNG THÁI HỒ SƠ TÁC GIẢ & SÁNG TÁC KHỞI ĐIỂM CỦA LƯỢT TRƯỚC (giữ nguyên Tác giả, Bút danh, Nền tảng, Tác phẩm tiêu biểu, Thu nhập tích lũy ¥ tệ, Số dư khả dụng ¥ tệ, Tài sản sở hữu, Quan hệ & Hẹn hò ngoài đời, Tiểu thuyết đang viết, Nhân vật chính/phụ & Ghi chú phục bút; nếu kết thúc sách cũ và mở sách mới thì chỉ đặt lại nhân vật phụ & ghi chú cho sách mới, KHÔNG xóa Số dư/Tài sản/Quan hệ; chỉ cập nhật những mục thực tế thay đổi trong lượt mới):'
@@ -9003,6 +9449,223 @@ export function buildMvuSystemPromptDirective(options: {
       'Định dạng JSON BẮT BUỘC bên trong <mvu_state>...</mvu_state>:',
       '<mvu_state>',
       JSON.stringify(webnovelSchema, null, 0),
+      '</mvu_state>',
+    ].join('\n');
+  }
+
+  if (flavor === 'tycoon') {
+    const normalizedTyProfile = normalizeTycoonProfile(tycoonProfile);
+    const activeMeta =
+      previousMvu?.tycoon || createDefaultTycoonMeta(normalizedTyProfile);
+    const activeMode = activeMeta.mode || normalizedTyProfile.mode;
+    const isSystemMode = activeMode === 'system';
+    const originPreset = getTycoonOriginPreset(
+      activeMeta.originId || normalizedTyProfile.originId,
+    );
+
+    const tycoonSchema = {
+      destiny: {
+        name: mcLabel,
+        title: activeMeta.identityTitle,
+        realm: `${activeMeta.stage} · Định giá ${formatTycoonCompactUsd(activeMeta.companyValuation)}`,
+        aptitude: isSystemMode
+          ? 'Hệ Thống Dắt Mối · Thần Hào'
+          : 'Thực Chiến Thương Trường',
+        faction: activeMeta.companyName,
+        location: activeMeta.city,
+      },
+      vitals: {
+        hp: { current: 100, max: 100 },
+        condition: isSystemMode ? 'Hệ Thống Kích Hoạt' : 'Thực Chiến Thương Trường',
+        currency: formatTycoonCurrencyLabel(activeMeta),
+        reputation:
+          activeMeta.forbesNote ||
+          `Net Worth ${formatTycoonCompactUsd(activeMeta.netWorth)}`,
+      },
+      techniques: [],
+      inventory: [],
+      relations: [
+        {
+          name: 'Tên đối tác / Nhà đầu tư / Minh tinh / Nhân vật đời thật hoặc NPC gốc',
+          kind: 'Đối tác | Nhà đầu tư | HĐQT | Đối thủ | Tình cảm',
+          faction: activeMeta.companyName,
+          attitude: 'Đánh giá cao | Thận trọng | Hợp tác | Cạnh tranh',
+          affinity: 62,
+          statusNote: '1 câu ngắn gọn về lợi ích chung hoặc tương tác mới nhất',
+        },
+      ],
+      tycoon: {
+        mode: activeMode,
+        origin: activeMeta.origin || originPreset.label,
+        originId: activeMeta.originId || originPreset.id,
+        city: activeMeta.city,
+        date: activeMeta.date || `01/09/${normalizedTyProfile.startYear} · 09:00`,
+        identityTitle: activeMeta.identityTitle,
+        cashBalance: activeMeta.cashBalance,
+        netWorth: activeMeta.netWorth,
+        forbesNote: activeMeta.forbesNote || '',
+        companyName: activeMeta.companyName,
+        companyValuation: activeMeta.companyValuation,
+        ownershipPercent: activeMeta.ownershipPercent,
+        stage: activeMeta.stage,
+        portfolio: activeMeta.portfolio,
+        assets: activeMeta.assets,
+        systemLeads: isSystemMode ? activeMeta.systemLeads : [],
+        relationships: activeMeta.relationships,
+      },
+    };
+
+    return [
+      '[WORLD SETTING & CORE LORE — THƯƠNG TRƯỜNG · ĐẾ CHẾ TÀI CHÍNH & CÔNG NGHỆ]',
+      'BẮT BUỘC TUYỆT ĐỐI CHO THẾ GIỚI THƯƠNG TRƯỜNG TYCOON (CÔ LẬP 100% — CẤM RÒ RỈ DỮ LIỆU CỔ TRANG / BÓNG ĐÁ / VĂN HỌC MẠNG KHÁC):',
+      `1. CHẾ ĐỘ ĐANG KÍCH HOẠT: ${isSystemMode ? '**Hệ Thống Dắt Mối · Thần Hào Thương Nghiệp (`system`)** — được phép kích hoạt khối [💡 HỆ THỐNG DẮT MỐI] soi kèo startup/chứng khoán/M&A/Showbiz/Bóng đá/Esports/IP kèm vốn cần thiết, lợi nhuận kỳ vọng và rủi ro ẩn.' : '**Thực Chiến · Bình Thường (`realistic`)** — TUYỆT ĐỐI KHÔNG có Hệ Thống hay bàn tay vàng; mọi thương vụ, gọi vốn, cổ phiếu, M&A và đấu đá HĐQT vận hành 100% theo dòng tiền & nhân mạch thực tế; `systemLeads` PHẢI là `[]`.'}`,
+      '2. TÍNH CHÂN THỰC ĐỜI THẬT (NO FAKE NAMES): Chỉ sử dụng tên tập đoàn lớn (Apple, NVIDIA, Microsoft, OpenAI, Samsung, Tencent, Vingroup...), quỹ đầu tư (Sequoia, a16z, SoftBank, BlackRock...), sàn chứng khoán (NASDAQ, NYSE, KOSPI, HKEX, HOSE), tỷ phú, minh tinh, siêu mẫu, thiên kim, CLB bóng đá và đội tuyển Esports ĐỜI THẬT (trừ công ty riêng của {{user}} và nhân vật gốc trong hồ sơ).',
+      `3. ĐỒNG BỘ TÀI CHÍNH THEO XUẤT THÂN (${originPreset.label}): Tiền mặt khả dụng khởi điểm tương ứng ~$${originPreset.defaultCashBalance.toLocaleString('en-US')} (Net Worth ~$${originPreset.defaultNetWorth.toLocaleString('en-US')}); mọi giao dịch chốt lời, gọi vốn, mua tài sản xa xỉ hay chi phí M&A trong chính văn phải phản ánh đúng vào \`cashBalance\`, \`netWorth\` (${formatTycoonUsd(activeMeta.cashBalance)} / ${formatTycoonUsd(activeMeta.netWorth)}), \`companyValuation\` và \`ownershipPercent\`.`,
+      '',
+      '[SYSTEM INSTRUCTION — MVU & BẢNG TYCOON HUD CUỐI LƯỢT (9 DÒNG)]',
+      'SAU KHI VIẾT XONG TOÀN BỘ CHÍNH VĂN (đã đóng </content> nếu có dùng thẻ <content>), VÀ NGAY TRƯỚC THẺ `<mvu_state>` & `<lk_choices>`, AI BẮT BUỘC PHẢI XUẤT CHÍNH XÁC BẢNG TRẠNG THÁI VĂN BẢN THUẦN DƯỚI ĐÂY (KHÔNG ĐƯỢC BỎ SÓT DÒNG NÀO). TUYỆT ĐỐI KHÔNG bọc bảng này bằng ```markdown, ```text hay cặp dấu ```:',
+      '💼 [TYCOON · ĐẾ CHẾ TÀI CHÍNH & CÔNG NGHỆ HUD]',
+      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+      '📅 Thời gian: [Ngày/Tháng/Năm · Giờ] | 📍 Địa điểm: [Thành phố / Khu vực]',
+      '⚙️ Chế độ: [Thực Chiến / Hệ Thống Dắt Mối] | 👔 Thân phận: [Chức danh & Công ty]',
+      '💵 Tiền mặt khả dụng: $[Số tiền] | 🌐 Tài sản ròng (Net Worth): $[Số tiền]',
+      '🏢 Doanh nghiệp / Quỹ: [Tên] | 📈 Định giá: $[Số tiền] ([Giai đoạn] · Sở hữu [xx]%)',
+      '📊 Danh mục & Thương vụ: [Cổ phiếu / Dự án / Deal M&A đang chạy]',
+      '💎 Tài sản thượng lưu: [Biệt thự, Siêu xe, Chuyên cơ, Đồng hồ...]',
+      `💡 Kèo Hệ Thống (nếu bật): ${isSystemMode ? '[Ý tưởng / Kèo dắt mối hiện tại kèm vốn cần & lợi nhuận dự kiến]' : 'Tắt (Chế độ Thực Chiến)'}`,
+      '❤️ Quan hệ & Nhân mạch: [2–3 nhân vật cốt lõi + vai trò/thiện cảm]',
+      '',
+      '[ĐỒNG BỘ BẮT BUỘC VỚI <mvu_state> NGAY SAU BẢNG HUD]',
+      '- Ngay dưới bảng HUD trên (và trước `<lk_choices>`), xuất ĐÚNG 1 khối `<mvu_state>{...}</mvu_state>` chứa JSON thuần hợp lệ đồng bộ 100% đối tượng `tycoon` khớp tuyệt đối với bảng HUD và chính văn lượt này.',
+      prevBlock,
+      'Định dạng JSON BẮT BUỘC bên trong <mvu_state>...</mvu_state>:',
+      '<mvu_state>',
+      JSON.stringify(tycoonSchema, null, 0),
+      '</mvu_state>',
+    ].join('\n');
+  }
+
+  if (flavor === 'sandbox_god') {
+    const normalizedSgProfile = normalizeSandboxGodProfile(sandboxGodProfile);
+    const activeMeta =
+      previousMvu?.sandboxGod || createDefaultSandboxGodMeta(normalizedSgProfile);
+    const stagePreset = getSandboxGodStagePreset(normalizedSgProfile.stageId);
+
+    const sandboxGodSchema = {
+      destiny: {
+        name: mcLabel,
+        title: `Sáng Thế Chủ · ${activeMeta.activeSandbox.name}`,
+        realm: activeMeta.hostRealm,
+        aptitude: `Gia tốc ${activeMeta.activeSandbox.timeSpeed} · ${activeMeta.hostGeneSlots.filter((g) => !/trống/i.test(g.name)).length}/5 Slot Gene`,
+        faction: 'Trùng Sào Phó Não',
+        location: 'Vườn đồi 100 mẫu · Đồng Thành',
+      },
+      vitals: {
+        hp: { current: 100, max: 100 },
+        qi: {
+          current: activeMeta.hostEnergy,
+          max: Math.max(1000, activeMeta.hostEnergy),
+        },
+        condition: `Tạp chất hương hỏa ${activeMeta.faithImpurity}%`,
+        currency: formatSandboxGodRmb(activeMeta.cashBalance),
+        reputation: `${activeMeta.activeSandbox.era} · Năm ${activeMeta.activeSandbox.ageYears.toLocaleString('en-US')}`,
+      },
+      techniques: [],
+      inventory: [],
+      relations: (activeMeta.activeSandbox.eraHeroes || []).slice(0, 8).map((h) => ({
+        name: h.name,
+        kind: h.title || 'Kỷ Nguyên Chi Tử',
+        realm: h.realm || activeMeta.activeSandbox.maxRealm,
+        faction: activeMeta.activeSandbox.era,
+        attitude: h.status || 'Tín đồ / Khai phá giả',
+        affinity: 70,
+        statusNote: h.note || h.status || h.title,
+      })),
+      sandboxGod: activeMeta,
+    };
+
+    return [
+      '[WORLD SETTING & CORE LORE — CHĂN NUÔI TOÀN NHÂN LOẠI · SA BÀN SÁNG THẾ]',
+      'BẮT BUỘC TUYỆT ĐỐI CHO THẾ GIỚI TRÙNG SÀO PHÓ NÃO & SA BÀN SÁNG THẾ (CÔ LẬP 100% — CẤM RÒ RỈ DỮ LIỆU CỔ TRANG / SHOWBIZ / BÓNG ĐÁ / THƯƠNG TRƯỜNG KHÁC):',
+      `1. GIAI ĐOẠN & BỐI CẢNH ĐỒNG THÀNH (${stagePreset.label}): Ký chủ sống tại căn nhà cũ và vườn đồi 100 mẫu ở Đồng Thành với tiền mặt thực tế ban đầu ¥${normalizedSgProfile.startingCashRmb.toLocaleString('en-US')} tệ (${normalizedSgProfile.realAssetsNote}); bên trong Màn Chắn Sinh Học vận hành Đại Sa Bàn "${activeMeta.activeSandbox.name}" ở tốc độ gia tốc ${activeMeta.activeSandbox.timeSpeed}.`,
+      '2. CƠ CHẾ 5 SLOT GENE & TẠP CHẤT HƯƠNG HỎA: Ký chủ và mọi sinh linh chỉ dung nạp tối đa 5 Slot Gene (Slot 1 là chủng tộc gốc, ép Slot 6 sẽ gây Gen Sụp Đổ nổ tan xác trừ khi hợp nhất ở Thập Giai). Hạn chế hấp thu trực tiếp Tạp chất hương hỏa (faithImpurity %) từ lời cầu nguyện mù quáng để tránh vẩn đục ý thức.',
+      '3. TƯƠNG TÁC SA BÀN, HÓA THÂN & ĐỆ TỨ THIÊN TAI: Mọi tác động của Ký chủ lên Đại Sa Bàn/Tiểu Sa Bàn diễn ra thông qua Màn Chắn Sinh Học, điều tiết gia tốc thời gian (100x / 10.000x / 1:1), phóng Hóa Thân siêu vi hình nhập thế, hoặc mở Tiểu Sa Bàn 30m² "Bào Tử Tiến Hóa" cho game thủ Trái Đất vào cày đột biến Gen.',
+      '',
+      '[SYSTEM INSTRUCTION — MVU & BẢNG TRÙNG SÀO PHÓ NÃO HUD CUỐI LƯỢT (10 DÒNG)]',
+      'SAU KHI VIẾT XONG TOÀN BỘ CHÍNH VĂN (đã đóng </content> nếu có dùng thẻ <content>), VÀ NGAY TRƯỚC THẺ `<mvu_state>` & `<lk_choices>`, AI BẮT BUỘC PHẢI XUẤT CHÍNH XÁC BẢNG TRẠNG THÁI VĂN BẢN THUẦN DƯỚI ĐÂY (KHÔNG ĐƯỢC BỎ SÓT DÒNG NÀO). TUYỆT ĐỐI KHÔNG bọc bảng này bằng dấu ```markdown, ```text hay cặp dấu ```:',
+      '🧬 [TRÙNG SÀO PHÓ NÃO · SÁNG THẾ SA BÀN HUD]',
+      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+      '⏱️ Thời gian thực: [Ngày/Giờ] | ⚡ Năng lượng Trùng Sào: [Số] | 🕯️ Tạp chất hương hỏa: [xx]%',
+      `👑 Ký chủ: ${mcLabel} ([Cảnh giới / Trạng thái cơ thể]) | 💵 Tiền mặt thực tế: ¥[Số tiền] tệ`,
+      '🧬 5 Slot Gene Ký chủ: [1: ... | 2: ... | 3: ... | 4: ... | 5: ...]',
+      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+      '🌍 Đại Sa Bàn: [Tên] | 📜 Kỷ nguyên: [Tên] (Năm thứ [Số năm] · Gia tốc [100x/10.000x/1:1])',
+      '🐾 Chủng tộc & Văn minh: [Loài thống trị] · Dân số: [Số] · Trần cảnh giới: [Cấp X]',
+      '🌟 Kỷ Nguyên Chi Tử / Nhân vật: [Tên & Danh hiệu các nhân vật chủ chốt]',
+      '🎮 Tiểu Sa Bàn (Game Bào Tử): [Trạng thái / Số người chơi / Giống loài quái dị nổi bật]',
+      '🎭 Hóa Thân (Avatar): [Tên hóa thân & vị trí hiện tại]',
+      '📦 Thu hoạch & Tài sản: [Gene/Công pháp vừa thu hoạch + Vườn đồi 100 mẫu Đồng Thành...]',
+      '',
+      '[ĐỒNG BỘ BẮT BUỘC VỚI <mvu_state> NGAY SAU BẢNG HUD]',
+      '- Ngay dưới bảng HUD trên (và trước `<lk_choices>`), xuất ĐÚNG 1 khối `<mvu_state>{...}</mvu_state>` chứa JSON thuần hợp lệ đồng bộ 100% đối tượng `sandboxGod` khớp tuyệt đối với bảng HUD và chính văn lượt này.',
+      prevBlock,
+      'Định dạng JSON BẮT BUỘC bên trong <mvu_state>...</mvu_state>:',
+      '<mvu_state>',
+      JSON.stringify(sandboxGodSchema, null, 0),
+      '</mvu_state>',
+    ].join('\n');
+  }
+
+  if (flavor === 'beast_tamer') {
+    const normalizedBtProfile = normalizeBeastTamerProfile(beastTamerProfile);
+    const activeMeta =
+      previousMvu?.beastTamer || createDefaultBeastTamerMeta(normalizedBtProfile);
+    const syncedSchema = syncBeastTamerSnapshotFromMeta(
+      activeMeta,
+      null,
+      mcLabel,
+    );
+    const beastTamerSchema = {
+      destiny: syncedSchema.destiny,
+      vitals: syncedSchema.vitals,
+      techniques: [],
+      inventory: [],
+      relations: syncedSchema.relations,
+      beastTamer: activeMeta,
+    };
+
+    return [
+      '[WORLD SETTING & CORE LORE — NGỰ THÚ SƯ · NGỰ THÚ ĐẠI LỤC]',
+      'BẮT BUỘC TUYỆT ĐỐI CHO THẾ GIỚI NGỰ THÚ ĐẠI LỤC & HỆ THỐNG MINH KÍNH (CÔ LẬP 100% — CẤM RÒ RỈ DỮ LIỆU CỔ TRANG / SHOWBIZ / BÓNG ĐÁ / VĂN HỌC MẠNG / THƯƠNG TRƯỜNG / SA BÀN):',
+      `1. VAI TRÒ & MỐC THỜI GIAN NĂM 30001: ${
+        activeMeta.role === 'beast'
+          ? `Nhân vật chính là **DỊ THÚ BẢN THỂ** (${activeMeta.bloodline}), Minh Kính dung hợp thẳng vào Huyết Mạch Hạch Tâm (*Tự Thân Minh Giám*), trạng thái ${
+              activeMeta.beastContractStatus === 'contracted'
+                ? `Đã ký khế ước với ${activeMeta.masterName || 'Chủ nhân'}`
+                : 'Hoang Dã tự do — tự săn mồi thôn phệ tiến hóa huyết mạch'
+            }.`
+          : `Nhân vật chính là **NGỰ THÚ SƯ** (${activeMeta.profession}), thắp Hồn Hỏa hệ ${activeMeta.spiritAffinity}, ngưng tụ Hồn Ấn ký khế ước với Sủng thú và dùng Bio-AI Minh Kính soi chỉ số + dẫn đường tiến hóa.`
+      }`,
+      '2. CƠ CHẾ BIO-AI MINH KÍNH, 17 HỆ NGUYÊN TỐ & SANITY: Minh Kính tiêu hao năng lượng Tinh Thạch/Lõi Quái khi Scan hoặc tính toán lộ trình Diễn Hóa (0% sẽ ngủ say). Giao tranh áp dụng Cộng hưởng Nguyên tố (Hỏa+Phong=Bão Lửa, Thủy+Lôi=Thủy Điện, v.v.) và giữ chỉ số Sanity (Lý trí) khi bước vào Hoang Khu / Vùng Zero.',
+      '',
+      '[SYSTEM INSTRUCTION — MVU & BẢNG MINH KÍNH HUD CUỐI LƯỢT (7 DÒNG CHỈ SỐ)]',
+      'SAU KHI VIẾT XONG TOÀN BỘ CHÍNH VĂN (đã đóng </content> nếu có dùng thẻ <content>), VÀ NGAY TRƯỚC THẺ `<mvu_state>` & `<lk_choices>`, AI BẮT BUỘC PHẢI XUẤT CHÍNH XÁC BẢNG TRẠNG THÁI VĂN BẢN THUẦN DƯỚI ĐÂY (KHÔNG ĐƯỢC BỎ SÓT DÒNG NÀO). TUYỆT ĐỐI KHÔNG bọc bảng này bằng dấu ```markdown, ```text hay cặp dấu ```:',
+      '🔮 [MINH KÍNH · NGỰ THÚ ĐẠI LỤC HUD]',
+      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+      '📅 Thời gian: [Ngày/Tháng/Năm 30001] | 📍 Khu vực: [Địa điểm]',
+      '🧿 Vai trò: [Ngự Thú Sư / Dị Thú Bản Thể] | 🏅 Cảnh giới: [Cảnh giới]',
+      '🔥 Hệ Hồn Hỏa / Nguyên tố: [Hệ] | ✨ Thiên phú / Huyết mạch: [Tên]',
+      '📊 Chỉ số: STR [x] · AGI [x] · INT [x] · CON [x] · SPI [x] · DEF [x] · BLD [x] · LUCK [x]',
+      '❤️ Sinh lực & Tinh thần: HP [x/x] · MP [x/x] · Sanity [x]% | 🪞 Năng lượng Minh Kính: [xx]%',
+      '💎 Tài nguyên & Tài sản: [Số Tinh Thạch] | [Lõi quái, dược liệu, trang bị, cơ ngơi...]',
+      '🐾 Đội hình Sủng thú / Khế ước: [Tên Pet · Chủng tộc · Cảnh giới · Hệ · Loyalty xx% · Tiến hóa]',
+      '',
+      '[ĐỒNG BỘ BẮT BUỘC VỚI <mvu_state> NGAY SAU BẢNG HUD]',
+      '- Ngay dưới bảng HUD trên (và trước `<lk_choices>`), xuất ĐÚNG 1 khối `<mvu_state>{...}</mvu_state>` chứa JSON thuần hợp lệ đồng bộ 100% đối tượng `beastTamer` khớp tuyệt đối với bảng HUD và chính văn lượt này.',
+      prevBlock,
+      'Định dạng JSON BẮT BUỘC bên trong <mvu_state>...</mvu_state>:',
+      '<mvu_state>',
+      JSON.stringify(beastTamerSchema, null, 0),
       '</mvu_state>',
     ].join('\n');
   }
@@ -9889,6 +10552,10 @@ export function buildMvuSystemPromptDirective(options: {
   }
 
   if (flavor === 'football') {
+    const sampleWageK = previousMvu?.football?.weeklyWageEurK || 35;
+    const sampleCash =
+      previousMvu?.football?.cashBalance ??
+      computeDefaultFootballCashBalance(sampleWageK);
     const footballSchema = {
       destiny: {
         name: mcLabel,
@@ -9903,7 +10570,7 @@ export function buildMvuSystemPromptDirective(options: {
         hp: { current: 96, max: 100 },
         qi: { current: 90, max: 100 },
         condition: 'Phong độ Tốt (+1)',
-        currency: 'Số dư €45,000 · €35K/tuần',
+        currency: `Số dư ${formatFootballCashEur(sampleCash)} · ${formatFootballWageEurK(sampleWageK)}`,
         reputation: 'Hype 42% · 180K Fan',
       },
       techniques: [],
@@ -9940,8 +10607,8 @@ export function buildMvuSystemPromptDirective(options: {
         managerRatingPct: 68,
         squadRoleStatus: 'Xoay tua',
         marketValueEurM: 14.5,
-        weeklyWageEurK: 35,
-        cashBalance: 45000,
+        weeklyWageEurK: sampleWageK,
+        cashBalance: sampleCash,
         assets: 'Căn hộ hiện đại gần trung tâm huấn luyện CLB',
         seasonStats: { matches: 2, goals: 1, assists: 1, avgRating: 7.4 },
         romanticStatus: 'Độc thân (hoặc đang tìm hiểu / hẹn hò với ...)',
@@ -9974,6 +10641,7 @@ export function buildMvuSystemPromptDirective(options: {
       'BẮT BUỘC TUYỆT ĐỐI CHO THẾ GIỚI BÓNG ĐÁ CHUYÊN NGHIỆP EA SPORTS FC 26 (CẤM RÒ RỈ DỮ LIỆU CỔ TRANG / KIẾM HIỆP / SHOWBIZ KHÁC):',
       '1. TÍNH CHÂN THỰC TUYỆT ĐỐI (NO FAKE NAMES): Bắt buộc dùng tên cầu thủ, HLV, chủ tịch, siêu cò (Jorge Mendes, Pini Zahavi, Rafaela Pimenta...) và nhà báo chuyển nhượng (Fabrizio Romano, David Ornstein, Matteo Moretto...) ĐỜI THẬT đang hoạt động ở giai đoạn 2025–2026 tại Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League, World Cup 2026 (48 đội) & ĐTQG (bao gồm cả Việt Nam / Châu Á). TUYỆT ĐỐI CẤM tự bịa tên cầu thủ/HLV giả nếu không phải MC hoặc nhân vật gốc trong hồ sơ người chơi.',
       '2. HỆ THỐNG CHỈ SỐ & NHỊP SỰ NGHIỆP FC 26: Vận hành đồng bộ OVR, Potential (POT), 6 chỉ số PAC · SHO · PAS · DRI · DEF · PHY, XP lên cấp, Phong độ (Sharpness), PlayStyles / PlayStyles+, Vai trò chiến thuật FC IQ (Role+ / Role++), Match Rating (1.0–10.0), Độ Nổi (Hype %), Lòng tin HLV (Manager Rating %), Giá trị chuyển nhượng (€M), Lương tuần (€K/tuần), Số dư tài khoản thực tế (€ `cashBalance`) & Tài sản sở hữu (`assets`: biệt thự, siêu xe, đồng hồ, đầu tư thương hiệu, hợp đồng tài trợ Nike/Adidas/LV...), cùng đời sống thượng lưu / Showbiz.',
+      '3. QUY TẮC TÀI CHÍNH, SỐ DƯ KHỞI ĐẦU & CỘNG DỒN LƯƠNG THƯỞNG (`cashBalance`): Ở lượt khởi đầu, `cashBalance` BẮT BUỘC phải tỷ lệ thuận với `weeklyWageEurK` (lấy khoảng `weeklyWage * 12` đến `weeklyWage * 20` làm số dư tiết kiệm khởi đầu; nếu `weeklyWageEurK >= 100` tức lương từ `€100K/tuần` trở lên thì số dư khởi đầu TỐI THIỂU từ `€1,500,000` trở lên, ví dụ trụ cột lương `€140K/tuần` thì số dư khởi đầu khoảng `€2.1M–€2.8M`), TUYỆT ĐỐI KHÔNG đặt số dư thấp vô lý kiểu `€45,000`. Qua các lượt sau, mỗi khi thời gian (`dateLabel`) trôi qua theo tuần/tháng hoặc khi nhận thưởng trận đấu/bàn thắng/danh hiệu/hợp đồng quảng cáo, BẮT BUỘC phải cộng dồn tiền lương tuần (`weeklyWageEurK`) và tiền thưởng hợp lý vào `cashBalance` (và trừ đi khi mua biệt thự, siêu xe, đồng hồ hay đầu tư lớn).',
       '',
       '[SYSTEM INSTRUCTION — MVU & FC 26 PLAYER STATUS CARD (14 DÒNG)]',
       'SAU KHI VIẾT XONG TOÀN BỘ CHÍNH VĂN (đã đóng </content> nếu có dùng thẻ <content>), VÀ NGAY TRƯỚC THẺ `<mvu_state>` & `<lk_choices>`, AI BẮT BUỘC PHẢI XUẤT CHÍNH XÁC BẢNG TRẠNG THÁI 14 DÒNG SAU ĐÂY DƯỚI DẠNG VĂN BẢN THUẦN TỪNG DÒNG (KHÔNG ĐƯỢC BỎ SÓT BẤT KỲ DÒNG NÀO, ĐẶC BIỆT LÀ DÒNG 🏦 SỐ DƯ/TÀI SẢN VÀ 3 DÒNG CUỐI ❤️ / 🏠 / 🤝). TUYỆT ĐỐI KHÔNG bọc bảng trạng thái này bằng ```markdown, ```text hay cặp dấu ```:',
@@ -11306,12 +11974,24 @@ export function seedInitialMvuFromWorldSetup(params: {
       (world.region || world.name || '').trim() ||
       'Học viện / CLB Bóng đá Chuyên nghiệp';
     const posRoleRaw = (player.role || payload.mc.role || '').trim();
+    const seededAssetsList = [
+      ...(assets?.realEstate || []).map((r) => `${r.name}${r.city ? ` (${r.city})` : ''}`),
+      ...(assets?.garage || []).map((v) => `${v.name}${v.brand ? ` (${v.brand})` : ''}`),
+      ...(assets?.equipmentCatalog || []).map((e) => e.name),
+    ].filter(Boolean);
     const fallbackFootballMeta = createDefaultFootballMeta({
       club: clubLabel,
       position: posRoleRaw ? posRoleRaw.slice(0, 32) : 'LW / ST',
       fcIqRole: 'Inside Forward+',
       dateLabel: startDate,
       season: '2026/27',
+      ...(cashUsd > 0 ? { cashBalance: cashUsd } : {}),
+      ...(seededAssetsList.length > 0
+        ? {
+            assets: seededAssetsList.join(', '),
+            residenceAndAssets: seededAssetsList.join(', '),
+          }
+        : {}),
       featuredRelationships: seededRelations.slice(0, 8).map((r) => ({
         name: r.name,
         role: r.kind || 'Đồng đội / Nhân vật',
@@ -11319,6 +11999,9 @@ export function seedInitialMvuFromWorldSetup(params: {
         note: r.statusNote,
       })),
     });
+    const resolvedCash =
+      fallbackFootballMeta.cashBalance ??
+      computeDefaultFootballCashBalance(fallbackFootballMeta.weeklyWageEurK);
     snapshot.football = fallbackFootballMeta;
     snapshot.destiny = {
       ...snapshot.destiny,
@@ -11326,6 +12009,12 @@ export function seedInitialMvuFromWorldSetup(params: {
       realm: `OVR ${fallbackFootballMeta.ovr} · POT ${fallbackFootballMeta.potential}`,
       faction: fallbackFootballMeta.club,
       location: fallbackFootballMeta.club,
+    };
+    snapshot.vitals = {
+      ...snapshot.vitals,
+      condition: fallbackFootballMeta.sharpnessLabel,
+      currency: `Số dư ${formatFootballCashEur(resolvedCash)} · ${formatFootballWageEurK(fallbackFootballMeta.weeklyWageEurK)}`,
+      reputation: `Hype ${fallbackFootballMeta.hypePct}% · ${fallbackFootballMeta.fansLabel}`,
     };
   } else if (flavor === 'webnovel' && !snapshot.webnovel) {
     const wnProfile = payload.webnovelProfile || world.webnovelProfile;
@@ -11338,6 +12027,73 @@ export function seedInitialMvuFromWorldSetup(params: {
     snapshot.destiny = syncedWn.destiny;
     snapshot.vitals = syncedWn.vitals;
     snapshot.relations = syncedWn.relations;
+  } else if (flavor === 'tycoon' && !snapshot.tycoon) {
+    const tyProfile = payload.tycoonProfile || world.tycoonProfile;
+    const tyMeta = createDefaultTycoonMeta(tyProfile, startClockLabel);
+    if (cashUsd > 0) {
+      tyMeta.cashBalance = Math.round(cashUsd);
+      tyMeta.netWorth = Math.max(tyMeta.netWorth, Math.round(cashUsd));
+    }
+    const extraAssets = [
+      ...(assets?.realEstate || []).map((r) => `${r.name}${r.city ? ` (${r.city})` : ''}`),
+      ...(assets?.garage || []).map((v) => `${v.name}${v.brand ? ` (${v.brand})` : ''}`),
+      ...(assets?.equipmentCatalog || []).map((e) => e.name),
+    ].filter(Boolean);
+    if (extraAssets.length > 0) {
+      tyMeta.assets = Array.from(new Set([...extraAssets, ...tyMeta.assets])).slice(0, 16);
+    }
+    if (seededRelations.length > 0) {
+      tyMeta.relationships = seededRelations.slice(0, 8).map((r) => ({
+        name: r.name,
+        role: r.kind || 'Nhân mạch',
+        affinity: typeof r.affinity === 'number' ? r.affinity : 55,
+        note: r.statusNote || r.attitude,
+      }));
+    }
+    const syncedTy = syncTycoonSnapshotFromMeta(tyMeta, snapshot, mcName);
+    snapshot.tycoon = syncedTy.tycoon;
+    snapshot.destiny = syncedTy.destiny;
+    snapshot.vitals = syncedTy.vitals;
+    snapshot.relations = syncedTy.relations;
+  } else if (flavor === 'sandbox_god' && !snapshot.sandboxGod) {
+    const sgProfile = payload.sandboxGodProfile || world.sandboxGodProfile;
+    const sgMeta = createDefaultSandboxGodMeta(sgProfile, startClockLabel);
+    if (cashUsd > 0) {
+      sgMeta.cashBalance = Math.round(cashUsd);
+    }
+    const extraAssets = [
+      ...(assets?.realEstate || []).map((r) => `${r.name}${r.city ? ` (${r.city})` : ''}`),
+      ...(assets?.garage || []).map((v) => `${v.name}${v.brand ? ` (${v.brand})` : ''}`),
+      ...(assets?.equipmentCatalog || []).map((e) => e.name),
+    ].filter(Boolean);
+    if (extraAssets.length > 0) {
+      sgMeta.realAssets = Array.from(new Set([...extraAssets, ...sgMeta.realAssets])).slice(0, 12);
+    }
+    const syncedSg = syncSandboxGodSnapshotFromMeta(sgMeta, snapshot, mcName);
+    snapshot.sandboxGod = syncedSg.sandboxGod;
+    snapshot.destiny = syncedSg.destiny;
+    snapshot.vitals = syncedSg.vitals;
+    snapshot.relations = syncedSg.relations;
+  } else if (flavor === 'beast_tamer' && !snapshot.beastTamer) {
+    const btProfile = payload.beastTamerProfile || world.beastTamerProfile;
+    const btMeta = createDefaultBeastTamerMeta(btProfile, startClockLabel);
+    if (cashUsd > 0) {
+      btMeta.cashBalance = Math.round(cashUsd);
+      btMeta.spiritStoneLabel = formatBeastTamerSpiritStones(btMeta.cashBalance);
+    }
+    const extraAssets = [
+      ...(assets?.realEstate || []).map((r) => `${r.name}${r.city ? ` (${r.city})` : ''}`),
+      ...(assets?.garage || []).map((v) => `${v.name}${v.brand ? ` (${v.brand})` : ''}`),
+      ...(assets?.equipmentCatalog || []).map((e) => e.name),
+    ].filter(Boolean);
+    if (extraAssets.length > 0) {
+      btMeta.assets = Array.from(new Set([...extraAssets, ...btMeta.assets])).slice(0, 16);
+    }
+    const syncedBt = syncBeastTamerSnapshotFromMeta(btMeta, snapshot, mcName);
+    snapshot.beastTamer = syncedBt.beastTamer;
+    snapshot.destiny = syncedBt.destiny;
+    snapshot.vitals = syncedBt.vitals;
+    snapshot.relations = syncedBt.relations;
   } else if (flavor === 'pokemon' && payload.pokemonStarter && !snapshot.pokemon) {
     snapshot.pokemon = buildStarterPokemonMetaFromProfile(payload.pokemonStarter);
   } else if (flavor === 'modern_life' && !snapshot.modernLife) {

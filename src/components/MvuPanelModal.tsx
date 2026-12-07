@@ -109,6 +109,9 @@ import { DifferentLifeMvu } from './DifferentLifeMvu';
 import { CyberpunkMvu } from './CyberpunkMvu';
 import { FootballCareerMvu } from './FootballCareerMvu';
 import { WebnovelCareerMvu } from './WebnovelCareerMvu';
+import { TycoonMvu } from './TycoonMvu';
+import { SandboxGodMvu } from './SandboxGodMvu';
+import { BeastTamerMvu } from './BeastTamerMvu';
 import { ResolvedAvatarImage } from './ResolvedAvatarImage';
 import { MvuPortraitPickerModal } from './MvuPortraitPickerModal';
 import {
@@ -1896,6 +1899,57 @@ export function MvuPanelModal({
   if (flavor === 'webnovel') {
     return createPortal(
       <WebnovelCareerMvu
+        snapshot={snapshot}
+        mcName={displayName}
+        mcAvatarData={mcAvatarData}
+        storyDateLabel={storyDateLabel}
+        currentPageIndex={currentPageIndex}
+        sourcePageIndex={sourcePageIndex}
+        isLiveStream={isLiveStream}
+        onClose={onClose}
+        onInjectAction={onInjectAction}
+      />,
+      document.body,
+    );
+  }
+
+  if (flavor === 'tycoon') {
+    return createPortal(
+      <TycoonMvu
+        snapshot={snapshot}
+        mcName={displayName}
+        mcAvatarData={mcAvatarData}
+        storyDateLabel={storyDateLabel}
+        currentPageIndex={currentPageIndex}
+        sourcePageIndex={sourcePageIndex}
+        isLiveStream={isLiveStream}
+        onClose={onClose}
+        onInjectAction={onInjectAction}
+      />,
+      document.body,
+    );
+  }
+
+  if (flavor === 'sandbox_god') {
+    return createPortal(
+      <SandboxGodMvu
+        snapshot={snapshot}
+        mcName={displayName}
+        mcAvatarData={mcAvatarData}
+        storyDateLabel={storyDateLabel}
+        currentPageIndex={currentPageIndex}
+        sourcePageIndex={sourcePageIndex}
+        isLiveStream={isLiveStream}
+        onClose={onClose}
+        onInjectAction={onInjectAction}
+      />,
+      document.body,
+    );
+  }
+
+  if (flavor === 'beast_tamer') {
+    return createPortal(
+      <BeastTamerMvu
         snapshot={snapshot}
         mcName={displayName}
         mcAvatarData={mcAvatarData}

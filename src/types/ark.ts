@@ -14,6 +14,9 @@ export type WorldGenreId =
   | 'showbiz'
   | 'football'
   | 'webnovel'
+  | 'tycoon'
+  | 'sandbox_god'
+  | 'beast_tamer'
   | 'hong_kong'
   | 'esports'
   | 'hunter_jujutsu'
@@ -3892,6 +3895,12 @@ export interface MvuSnapshot {
   football?: MvuFootballMeta;
   /** Dữ liệu mở rộng dành riêng cho Tác Giả Văn Học Mạng — Theo Đuổi Ước Mơ Tại Khởi Điểm 1.3 MVU */
   webnovel?: MvuWebnovelMeta;
+  /** Dữ liệu mở rộng dành riêng cho Thương Trường · Đế Chế Tài Chính & Công Nghệ MVU */
+  tycoon?: MvuTycoonMeta;
+  /** Dữ liệu mở rộng dành riêng cho Chăn Nuôi Toàn Nhân Loại · Sa Bàn Sáng Thế MVU */
+  sandboxGod?: MvuSandboxGodMeta;
+  /** Dữ liệu mở rộng dành riêng cho Ngự Thú Sư · Ngự Thú Đại Lục MVU */
+  beastTamer?: MvuBeastTamerMeta;
   /** Dữ liệu mở rộng cho Đời thường / Đô thị hiện đại (slice_of_life / urban) */
   modernLife?: MvuModernLifeMeta;
   /** Dữ liệu mở rộng cho Thế giới Kỳ ảo / Giả tưởng (fantasy) */
@@ -4035,6 +4044,211 @@ export interface MvuWebnovelMeta {
   protagonist: MvuWebnovelProtagonist;
   platform: MvuWebnovelPlatform;
   novel: MvuWebnovelNovel;
+}
+
+export type TycoonMode = 'realistic' | 'system';
+
+export type TycoonOriginId =
+  | 'founder_garage'
+  | 'wall_street_shark'
+  | 'chaebol_heir'
+  | 'angel_tycoon';
+
+export interface TycoonProfile {
+  mode: TycoonMode;
+  originId: TycoonOriginId;
+  originLabel: string;
+  city: string;
+  startYear: number;
+  companyName?: string;
+  identityTitle?: string;
+}
+
+export interface MvuTycoonPortfolioItem {
+  name: string;
+  kind?: string;
+  stakeOrValue?: string;
+  status?: string;
+  note?: string;
+}
+
+export interface MvuTycoonLeadItem {
+  title: string;
+  capitalNeeded?: string;
+  expectedReturn?: string;
+  riskNote?: string;
+  status?: 'active' | 'done' | 'skipped';
+}
+
+export interface MvuTycoonRelationship {
+  name: string;
+  role: string;
+  affinity: number;
+  note?: string;
+}
+
+export interface MvuTycoonMeta {
+  mode: TycoonMode;
+  origin: string;
+  originId?: TycoonOriginId;
+  city: string;
+  date: string;
+  identityTitle: string;
+  cashBalance: number;
+  netWorth: number;
+  forbesNote?: string;
+  companyName: string;
+  companyValuation: number;
+  ownershipPercent: number;
+  stage: string;
+  portfolio: MvuTycoonPortfolioItem[];
+  assets: string[];
+  systemLeads: MvuTycoonLeadItem[];
+  relationships: MvuTycoonRelationship[];
+  headline?: string;
+}
+
+export type SandboxGodStageId =
+  | 'hive_origin'
+  | 'civilization_avatar'
+  | 'spore_game';
+
+export type SandboxGodTimeSpeed = '100x' | '10000x' | '1:1';
+
+export interface SandboxGodProfile {
+  stageId: SandboxGodStageId;
+  stageLabel: string;
+  timeSpeed: SandboxGodTimeSpeed;
+  sandboxName: string;
+  startingCashRmb: number;
+  realAssetsNote: string;
+}
+
+export interface MvuSandboxGodGeneSlot {
+  slot: 1 | 2 | 3 | 4 | 5;
+  name: string;
+  origin?: string;
+  effect?: string;
+}
+
+export interface MvuSandboxGodEraHero {
+  name: string;
+  title: string;
+  realm?: string;
+  era?: string;
+  status?: string;
+  note?: string;
+}
+
+export interface MvuSandboxGodActiveSandbox {
+  name: string;
+  era: string;
+  ageYears: number;
+  timeSpeed: SandboxGodTimeSpeed | string;
+  dominantSpecies: string;
+  population: string;
+  civilizationRank: string;
+  maxRealm: string;
+  genePool: string[];
+  eraHeroes: MvuSandboxGodEraHero[];
+  playersOnline: number;
+  sporeSpeciesNote?: string;
+  miniSandboxStatus?: string;
+}
+
+export interface MvuSandboxGodAvatar {
+  name: string;
+  form: string;
+  location: string;
+  status: 'active' | 'sacrificed' | 'dormant' | string;
+  note?: string;
+}
+
+export interface MvuSandboxGodHarvestItem {
+  name: string;
+  kind: 'gene' | 'technique' | 'relic' | string;
+  source?: string;
+  tier?: string;
+  effect?: string;
+}
+
+export interface MvuSandboxGodMeta {
+  stageId?: SandboxGodStageId;
+  realTimePassed: string;
+  cashBalance: number;
+  realAssets: string[];
+  hostEnergy: number;
+  faithImpurity: number;
+  hostRealm: string;
+  hostGeneSlots: MvuSandboxGodGeneSlot[];
+  activeSandbox: MvuSandboxGodActiveSandbox;
+  avatars: MvuSandboxGodAvatar[];
+  harvestLog: MvuSandboxGodHarvestItem[];
+}
+
+export type BeastTamerRole = 'tamer' | 'beast';
+
+export type BeastTamerContractStatus = 'wild' | 'contracted';
+
+export interface BeastTamerProfile {
+  tamerRole: BeastTamerRole;
+  beastContractStatus: BeastTamerContractStatus;
+  masterName?: string;
+  locationZone: string;
+  locationName: string;
+  profession: string;
+  spiritAffinity: string;
+  talent: string;
+  bloodline: string;
+  starterPetName: string;
+  starterPetSpecies: string;
+}
+
+export interface MvuBeastTamerStats {
+  str: number;
+  agi: number;
+  int: number;
+  con: number;
+  spi: number;
+  def: number;
+  bld: number;
+  luck: number;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  sanity: number;
+}
+
+export interface MvuBeastTamerPetItem {
+  name: string;
+  species: string;
+  rank: string;
+  element: string;
+  bloodline: string;
+  loyalty: number;
+  skills: string[];
+  evolutionPath: string;
+  note?: string;
+}
+
+export interface MvuBeastTamerMeta {
+  role: BeastTamerRole;
+  beastContractStatus?: BeastTamerContractStatus;
+  masterName?: string;
+  location: string;
+  profession: string;
+  date: string;
+  rank: string;
+  spiritAffinity: string;
+  talent: string;
+  bloodline: string;
+  stats: MvuBeastTamerStats;
+  minhKinhEnergy: number;
+  cashBalance: number;
+  spiritStoneLabel?: string;
+  assets: string[];
+  pets: MvuBeastTamerPetItem[];
 }
 
 export type CyberpunkOriginId =
@@ -4631,6 +4845,9 @@ export interface WorldInfo {
   differentLifeProfile?: DifferentLifeProfile;
   cyberpunkProfile?: CyberpunkProfile;
   webnovelProfile?: WebnovelProfile;
+  tycoonProfile?: TycoonProfile;
+  sandboxGodProfile?: SandboxGodProfile;
+  beastTamerProfile?: BeastTamerProfile;
   douluoEra?: DouluoEraId;
 }
 
@@ -4693,6 +4910,9 @@ export interface WorldSetupPayload {
   differentLifeProfile?: DifferentLifeProfile;
   cyberpunkProfile?: CyberpunkProfile;
   webnovelProfile?: WebnovelProfile;
+  tycoonProfile?: TycoonProfile;
+  sandboxGodProfile?: SandboxGodProfile;
+  beastTamerProfile?: BeastTamerProfile;
   douluoEra?: DouluoEraId;
 }
 

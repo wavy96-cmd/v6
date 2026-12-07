@@ -1554,6 +1554,184 @@ export const WORLD_GENRE_PRESETS: WorldGenrePreset[] = [
         '20:00 tối Chủ nhật ngày 01 tháng 09 năm 2024. Ánh sáng màn hình laptop hắt lên bàn gỗ nhỏ phủ đầy giấy nháp ghi chú cảnh giới và tuyến nhân vật. Trên hậu đài tác giả Khởi Điểm Trung Văn Võng, cuốn sách đầu tay vừa được tạo khung hồ sơ, đồng hồ đếm ngược 50.000 chữ khởi động lạnh đã bắt đầu, còn góc dưới màn hình vừa bật lên cửa sổ trò chuyện của trợ lý viết lách AI.',
     },
   },
+  {
+    id: 'tycoon',
+    label: 'Thương Trường · Đế Chế Tài Chính & Công Nghệ',
+    shortDesc:
+      'Xây dựng đế chế công nghệ & tài chính toàn cầu, đánh chứng khoán, gọi vốn kỳ lân, thâu tóm M&A, đầu tư Showbiz/Bóng đá/Esports và giới thượng lưu (2 chế độ Thực Chiến / Hệ Thống Dắt Mối).',
+    usesEraLabel: true,
+    timeHint:
+      'Tự do chọn năm khởi đầu (mặc định 2026, hỗ trợ các mốc sóng vàng 2010, 2015, 2020) tại Silicon Valley, Phố Wall, Seoul, Thượng Hải hoặc Việt Nam',
+    defaultClock: {
+      year: 2026,
+      month: 9,
+      day: 1,
+      hour: 9,
+      minute: 0,
+      eraLabel: 'Kỷ nguyên Tài Chính & Công Nghệ 2026',
+    },
+    defaultDramaLevel: 'balanced',
+    placeholders: {
+      worldName: 'VD: Đế Chế Công Nghệ & Tài Chính Toàn Cầu 2026',
+      setting:
+        'VD: Từ văn phòng gara ở Silicon Valley hoặc sàn giao dịch Phố Wall (NASDAQ/NYSE), Seoul (KOSPI), Thượng Hải (HKEX/SSE), TP.HCM (HOSE) — nơi các tập đoàn Big Tech, quỹ Sequoia/BlackRock, tứ đại Chaebol và thương vụ liên ngành Showbiz/Bóng đá/Esports va chạm từng phút...',
+      rules:
+        'VD: Chỉ sử dụng tập đoàn, quỹ đầu tư, tỷ phú, minh tinh, CLB bóng đá và đội tuyển Esports đời thật; vận hành đúng chế độ Thực Chiến (thuần bản lĩnh kinh tế, không bàn tay vàng) hoặc Hệ Thống Dắt Mối; đồng bộ bảng HUD 💼 [TYCOON · ĐẾ CHẾ TÀI CHÍNH & CÔNG NGHỆ HUD] và <mvu_state> cuối mỗi lượt.',
+      atmosphere:
+        'VD: Sắc lạnh bàn đàm phán Phố Wall, hừng hực khí thế khởi nghiệp kỳ lân và xa hoa đẳng cấp giới thượng lưu toàn cầu',
+      eraLabel: 'VD: Năm 2026 · Mùa Gọi Vốn & Sóng Công Nghệ AI',
+      mcRole:
+        'VD: Founder khởi nghiệp từ gara / Cá mập Quỹ Đầu Tư / Thiếu gia Chaebol / Chủ tịch Đầu tư Thiên thần',
+      mcDesc:
+        'VD: Phong thái tự tin, đầu óc sắc bén với dòng tiền và định giá cổ phần, khoác vest may đo gọn gàng bước vào phòng họp nhà đầu tư.',
+      openingScenario:
+        'VD: 09:00 sáng tại văn phòng kính nhìn ra đại lộ trung tâm tài chính, bảng điện tử NASDAQ vừa mở phiên đỏ rực trong khi email phản hồi từ đối tác quỹ đầu tư lớn bất ngờ bật sáng trên màn hình...',
+    },
+    quickIdeas: [
+      'Founder khởi nghiệp từ gara với $100K ở Silicon Valley gọi vốn Seed từ Sequoia / a16z',
+      'Cá mập Phố Wall dùng $3M thực hiện phi vụ bán khống và thâu tóm thù địch trên sàn NYSE',
+      'Thiếu gia tài phiệt Seoul mở Family Office đầu tư vào AI, K-Pop và CLB Ngoại Hạng Anh',
+    ],
+    starterTemplate: {
+      worldName: 'Đế Chế Thương Trường · Sóng Vốn Toàn Cầu',
+      setting:
+        'Thế giới tài chính và công nghệ đương đại kết nối xuyên lục địa từ Silicon Valley, Phố Wall (New York) tới Seoul (Gangnam), Thượng Hải (Phố Đông) và TP.HCM. Sau làn sóng AI và tái cấu trúc vốn toàn cầu, mọi cuộc chơi từ gọi vốn Pre-Seed trong gara, đánh cổ phiếu trên NASDAQ/NYSE, bán khống chấn động thị trường, đấu đá hội đồng quản trị Chaebol cho đến thâu tóm hãng giải trí, CLB bóng đá châu Âu hay suất franchise Esports đều quyết định bởi dòng tiền, tầm nhìn và nhân mạch.',
+      rules:
+        '100% tên tập đoàn, ngân hàng, quỹ đầu tư, sàn chứng khoán, tỷ phú, minh tinh, siêu mẫu, CLB và đội tuyển phải là tên đời thật (ngoại trừ công ty riêng và nhân vật gốc của nhân vật chính). Tôn trọng tuyệt đối chế độ đã chọn (Thực Chiến không hệ thống hoặc Hệ Thống Dắt Mối chỉ bật khi được chọn) và đồng bộ chính xác bảng HUD 9 dòng cùng <mvu_state> cuối mỗi lượt.',
+      atmosphere:
+        'Thực tế sắc sảo, nhịp đàm phán căng thẳng nơi phòng họp kính xen lẫn ánh đèn xa hoa tại các buổi tiệc thượng lưu và thảm đỏ quốc tế.',
+      dramaLevel: 'balanced',
+      mc: {
+        name: 'Trần Minh Khải',
+        pronoun: 'Tôi',
+        role: 'Founder & CEO · Aetheris Labs',
+        description:
+          '24 tuổi, ánh mắt tỉnh táo và sắc bén của dân kỹ thuật chuyển sang thương trường, ăn mặc gọn gàng chỉn chu, giữ đầu lạnh khi đối mặt với những câu hỏi hóc búa từ các quỹ đầu tư mạo hiểm.',
+        absentAtStart: false,
+      },
+      npcs: [],
+      openingScenario:
+        '09:00 sáng ngày 01/09/2026 tại khu văn phòng khởi nghiệp ở Silicon Valley. Trên màn hình laptop, bản demo sản phẩm lõi vừa chạy xong bài kiểm tra tải cuối cùng, trong khi hộp thư đến bất ngờ hiện thông báo lịch hẹn cà phê trực tiếp kéo dài 20 phút với một đối tác đầu tư cấp cao từ Sand Hill Road vào đầu giờ chiều nay.',
+    },
+  },
+  {
+    id: 'sandbox_god',
+    label: 'Chăn Nuôi Toàn Nhân Loại · Sa Bàn Sáng Thế',
+    shortDesc:
+      'Sáng thế trong vườn đồi 100 mẫu Đồng Thành với Trùng Sào Phó Não — điều tiết Đại Sa Bàn văn minh (Babylon/Vu Sư/Tu Tiên), mở Tiểu Sa Bàn "Bào Tử Tiến Hóa" kéo game thủ Trái Đất vào cày gen, 5 Slot Gene & chinh phục cảnh giới Cấp 1–12.',
+    usesEraLabel: true,
+    timeHint:
+      'Mốc thời gian hiện thực tại vườn đồi Đồng Thành (mặc định 2024-09-01 09:00), Đại Sa Bàn hỗ trợ gia tốc 100x / 10.000x / 1:1',
+    defaultClock: {
+      year: 2024,
+      month: 9,
+      day: 1,
+      hour: 9,
+      minute: 0,
+      eraLabel: 'Hiện Thực Đồng Thành · Khởi Nguyên Trùng Sào',
+    },
+    defaultDramaLevel: 'balanced',
+    placeholders: {
+      worldName: 'VD: Sa Bàn Sáng Thế · Vườn Đồi Trùng Sào Đồng Thành',
+      setting:
+        'VD: Trên thực tế là căn nhà cũ và vườn đồi 100 mẫu yên tĩnh ở vùng quê Đồng Thành; bên dưới Màn Chắn Sinh Học ngoài sân là Đại Sa Bàn diễn hóa hàng nghìn năm văn minh Babylon, Vu Sư và Tu Tiên, cùng hồ Tiểu Sa Bàn 30m² kết nối mạng Internet...',
+      rules:
+        'VD: Ký chủ chỉ dung nạp tối đa 5 Slot Gene (Slot 1 là chủng tộc gốc, ép Slot 6 sẽ nổ tan xác trừ khi hợp nhất ở Thập Giai); thu hoạch Gen, Công pháp và Hương Hỏa từ văn minh Sa Bàn; xuất đủ bảng HUD 🧬 [TRÙNG SÀO PHÓ NÃO · SÁNG THẾ SA BÀN HUD] và <mvu_state> cuối mỗi lượt.',
+      atmosphere:
+        'VD: Giao thoa giữa bình dị điền viên ngoài đời thực, sử thi sáng thế vĩ mô và chất hài hước bựa của cộng đồng game thủ Đệ Tứ Thiên Tai',
+      eraLabel: 'VD: Khởi Nguyên Trùng Sào · Vườn Đồi Đồng Thành',
+      mcRole: 'VD: Chủ Nhân Trùng Sào · Sáng Thế Chủ Sa Bàn (Cựu nhân viên văn phòng về quê)',
+      mcDesc:
+        'VD: Chàng trai trẻ rời thành phố về tiếp quản vườn đồi 100 mẫu ở Đồng Thành với ¥40,000 tệ tiết kiệm, mang trong mình Trùng Sào Phó Não cộng sinh và tham vọng tiến hóa xuyên giới hạn 5 Slot Gene.',
+      openingScenario:
+        'VD: 09:00 sáng tại căn nhà cũ giữa vườn đồi 100 mẫu xanh rì ở Đồng Thành. Sau cơn choáng váng vì dung hợp Trùng Sào Phó Não, màn chắn sinh học trong suốt vừa khép kín khoảnh đất sau vườn — bên trong, những bào tử đầu tiên đang cựa quậy dưới đồng hồ gia tốc 100 lần...',
+    },
+    quickIdeas: [
+      'Khởi nguyên Trùng Sào: vừa về vườn đồi 100 mẫu Đồng Thành với ¥40,000 tệ, dựng Màn Chắn Sinh Học',
+      'Kỷ nguyên Babylon & Vu Sư: dùng Hóa Thân Ngỗng Trắng Ba Mắt giáng lâm truyền Minh Tưởng Thuật cho Gilgamesh',
+      'Khai mở Tiểu Sa Bàn "Bào Tử Tiến Hóa" 30m² lôi kéo game thủ Trái Đất làm cu li diễn hóa Gen',
+    ],
+    starterTemplate: {
+      worldName: 'Chăn Nuôi Toàn Nhân Loại · Vườn Đồi Sáng Thế',
+      setting:
+        'Ở vùng quê yên bình Đồng Thành, khu vườn đồi rộng 100 mẫu (66.667 m²) tưởng chừng bình dị lại ẩn giấu một vũ trụ vi mô dưới Màn Chắn Sinh Học của Trùng Sào Phó Não. Trong khi bên ngoài là đời sống thôn quê thực tế với căn nhà cũ, vườn cây ăn quả và số vốn ¥40,000 tệ tiết kiệm, bên trong Sa Bàn lại vận hành theo tỷ lệ gia tốc 100x–10.000x: từ kỷ nguyên thái cổ vi sinh vật, thành bang Babylon, các bậc Kỷ Nguyên Chi Tử nghiên cứu Vu Sư/Tu Tiên cho tới Tiểu Sa Bàn 30m² mở server game "Bào Tử Tiến Hóa" cho game thủ Trái Đất.',
+      rules:
+        'Tuân thủ nghiêm ngặt giới hạn 5 Slot Gene (Slot 1 là chủng tộc gốc, ép Slot 6 sẽ gây Gen Sụp Đổ); phân biệt rõ Tạp chất hương hỏa từ cầu nguyện mù quáng so với Năng lượng Trùng Sào thuần khiết; dùng Hóa Thân siêu vi hình nhập thế hoặc điều tiết vĩ mô. Cuối mỗi lượt BẮT BUỘC xuất bảng 🧬 [TRÙNG SÀO PHÓ NÃO · SÁNG THẾ SA BÀN HUD] dạng văn bản thuần (không bọc ```markdown) kèm <mvu_state> đồng bộ 1-1.',
+      atmosphere:
+        'Thanh bình nơi điền viên Đồng Thành tương phản sắc nét với sử thi tráng lệ của các kỷ nguyên văn minh vi mô và độ lầy lội khó đỡ của Đệ Tứ Thiên Tai.',
+      dramaLevel: 'balanced',
+      mc: {
+        name: 'Trần Mặc',
+        pronoun: 'Tôi',
+        role: 'Chủ Nhân Trùng Sào · Sáng Thế Chủ Sa Bàn',
+        description:
+          '24 tuổi, vừa nghỉ việc văn phòng trở về vườn đồi 100 mẫu ở Đồng Thành, điềm tĩnh, thực tế và giàu óc quan sát hệ sinh thái sau khi cộng sinh cùng Trùng Sào Phó Não.',
+        absentAtStart: false,
+      },
+      npcs: [],
+      openingScenario:
+        '09:00 sáng ngày 01/09/2024 dưới tán cây ăn quả sau căn nhà cũ ở vườn đồi Đồng Thành. Gió thu thổi qua triền đồi rộng 100 mẫu, trong khi nơi góc khuất sau vườn, Màn Chắn Sinh Học của Trùng Sào Phó Não vừa hoàn tất quá trình đồng bộ với tài khoản ngân hàng còn ¥40,000 tệ và mở ra giao diện quan sát sa bàn đầu tiên.',
+    },
+  },
+  {
+    id: 'beast_tamer',
+    label: 'Ngự Thú Sư · Ngự Thú Đại Lục',
+    shortDesc:
+      'Năm 30001 Kỷ Nguyên Sinh Tồn — thắp Hồn Hỏa, ngưng Hồn Ấn và dùng Bio-AI Minh Kính soi chỉ số + vạch lộ trình tiến hóa sủng thú, hoặc nhập vai Dị Thú Bản Thể mang Tự Thân Minh Giám thôn phệ huyết mạch.',
+    usesEraLabel: true,
+    timeHint:
+      'Mốc thời gian Năm 30001 — Kỷ Nguyên Sinh Tồn (Kỷ Nguyên Đại Dương Xanh Thẳm) tại Vùng An Toàn, Điểm Trung Lập hoặc Hoang Khu / Vùng Zero',
+    defaultClock: {
+      year: 30001,
+      month: 9,
+      day: 1,
+      hour: 9,
+      minute: 0,
+      eraLabel: 'Năm 30001 · Kỷ Nguyên Sinh Tồn (Đại Dương Xanh Thẳm)',
+    },
+    defaultDramaLevel: 'balanced',
+    placeholders: {
+      worldName: 'VD: Ngự Thú Đại Lục · Thánh Quang Minh Kính',
+      setting:
+        'VD: Năm 30001 sau thảm họa Thiên Khải, 80% Lam Tinh hóa thành Hoang Khu đầy rẫy Dị Thú nguyên tố và ô nhiễm Vùng Zero; nhân loại trú ẩn sau Tường Thành Hợp Kim tại Thánh Đô, Học Viện Tinh Thần, hoặc giao dịch tại Vạn Bảo Các & chợ đen Quy Giáp Thành...',
+      rules:
+        'VD: Dùng Bio-AI Minh Kính (cần nạp Tinh Thạch/Lõi Quái) để Scan 8 chỉ số gốc (STR/AGI/INT/CON/SPI/DEF/BLD/LUCK), Sanity và vạch lộ trình tiến hóa huyết mạch; tôn trọng 17 Hệ Nguyên Tố & Cộng hưởng Nguyên tố; xuất bảng 🔮 [MINH KÍNH · NGỰ THÚ ĐẠI LỤC HUD] và <mvu_state> cuối mỗi lượt.',
+      atmosphere:
+        'VD: Khốc liệt nơi Hoang Khu sương mù rình rập xen lẫn nét ấm áp cộng sinh giữa Ngự Thú Sư và Sủng thú dưới ánh Hồn Hỏa',
+      eraLabel: 'VD: Năm 30001 · Kỷ Nguyên Sinh Tồn',
+      mcRole: 'VD: Học viên Học Viện Tinh Thần / Lính đánh thuê Hoang Khu / Dị Thú Bản Thể Hoang Dã',
+      mcDesc:
+        'VD: Mang Hồn Hỏa hệ Hỏa bập bùng nơi mi tâm, bên hông đeo Hồn Ấn đang ngủ say của tiểu sủng thú mang tàn huyết Cổ Long, ánh mắt kiên nghị hướng về cánh cổng Hoang Khu.',
+      openingScenario:
+        'VD: 09:00 sáng ngày 01/09 năm 30001 tại Học Viện Tinh Thần ở Thánh Đô. Chuông kiểm định Hồn Hỏa vừa ngân vang khắp quảng trường thử luyện, trong khi giao diện Bio-AI Minh Kính trong thức hải bất ngờ lóe sáng cảnh báo nguồn năng lượng chỉ còn 85%...',
+    },
+    quickIdeas: [
+      'Học viên Học Viện Tinh Thần thức tỉnh Minh Kính cùng Thủy Long Ấu Thú mang Cổ Long Tàn Huyết',
+      'Kẻ buôn lậu chợ đen Quy Giáp Thành thu phục Tiểu Cẩu Huyết Mạch chuẩn bị tiến vào Hoang Khu',
+      'Dị Thú Bản Thể mang Tự Thân Minh Giám trốn khỏi Vườn Bất Tận, ẩn nấp tại Man Hoang Cổ Lục thôn phệ tiến hóa',
+    ],
+    starterTemplate: {
+      worldName: 'Ngự Thú Sư · Kỷ Nguyên Minh Kính 30001',
+      setting:
+        'Năm 30001 — Kỷ Nguyên Sinh Tồn (Kỷ Nguyên Đại Dương Xanh Thẳm). Hàng ngàn năm sau thảm họa Thiên Khải mở ra Cổng Không Gian, 80% bề mặt Lam Tinh là Hoang Khu đầy rẫy Dị Thú nguyên tố, Man Hoang Cổ Lục, Thành Trì Ngỗng Triều, Cẩu Huyệt băng giá và Vùng Zero hỗn loạn lý trí. Nhân loại co cụm sau Tường Thành Hợp Kim tại Thánh Đô, Học Viện Tinh Thần, trong khi các điểm trung lập như Vạn Bảo Các, Quy Giáp Thành và Dinh Thự Von Draco trở thành ngã ba giao thương Tinh Thạch, Lõi Dị Thú và sủng thú quý hiếm.',
+      rules:
+        'Vận hành chuẩn hệ thống Bio-AI Minh Kính (Scan & Diễn Hóa tiêu hao năng lượng Tinh Thạch/Lõi Quái), thang cảnh giới Phàm Giai -> Hắc Thiết -> Thiết Giai -> Ngân Giai -> Kim Giai -> Diệu Giai -> Thánh Giai -> Thần Giai (hoặc Man Thú -> Thái Cổ Thần Thú nếu là Dị Thú Bản Thể), 17 Hệ Nguyên Tố & Cộng hưởng Nguyên tố. Cuối mỗi lượt BẮT BUỘC xuất bảng 🔮 [MINH KÍNH · NGỰ THÚ ĐẠI LỤC HUD] dạng văn bản thuần (không bọc ```markdown) kèm <mvu_state> đồng bộ 1-1.',
+      atmosphere:
+        'Mạo hiểm sinh tồn kịch tính giữa Hoang Khu, đậm chất khám phá tiến hóa gen huyết mạch và chiến thuật phối hợp nguyên tố.',
+      dramaLevel: 'balanced',
+      mc: {
+        name: 'Lục Minh',
+        pronoun: 'Tôi',
+        role: 'Học viên Học Viện Tinh Thần · Ngự Thú Sư Hắc Thiết',
+        description:
+          '18 tuổi, khoác áo huấn luyện dã chiến màu tro của Học Viện Tinh Thần, ngón tay mang vết chai từ những buổi luyện tập khắc Hồn Ấn, bình tĩnh và sắc sảo trong việc phối hợp tài nguyên tiến hóa sủng thú.',
+        absentAtStart: false,
+      },
+      npcs: [],
+      openingScenario:
+        '09:00 sáng ngày 01/09 năm 30001 tại sân luyện tập ngoài trời của Học Viện Tinh Thần, Thánh Đô. Phía xa ngoài Tường Thành Hợp Kim, làn sương xám từ Hoang Khu vẫn lững lờ trôi dọc chân trời. Trước mặt bạn, tiểu Thủy Long Ấu Thú Thanh Lân đang tò mò khịt mũi phun ra một tia nước ấm, trong khi bảng phân tích Bio-AI Minh Kính lặng lẽ hiện lên thông số huyết mạch Cổ Long Tàn Huyết cùng dòng gợi ý tiến hóa đầu tiên.',
+    },
+  },
 ];
 
 export function getWorldGenrePreset(id: WorldGenreId): WorldGenrePreset {
