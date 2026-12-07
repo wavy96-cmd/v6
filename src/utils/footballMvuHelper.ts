@@ -310,12 +310,11 @@ export function parseFootballCareerHudFromText(
   const nextTagIdx = afterHeader.search(
     /<(?:mvu_state|lk_choices|story_image_prompts)\b/i,
   );
+  const candidates = [endFenceIdx, nextTagIdx].filter((idx) => idx > 10);
   const sliceEnd =
-    endFenceIdx > 10
-      ? endFenceIdx
-      : nextTagIdx > 10
-        ? nextTagIdx
-        : Math.min(afterHeader.length, 2600);
+    candidates.length > 0
+      ? Math.min(...candidates)
+      : Math.min(afterHeader.length, 2600);
   const hudBlock = afterHeader.slice(0, sliceEnd);
 
   const lines = hudBlock

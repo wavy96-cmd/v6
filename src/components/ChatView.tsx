@@ -6925,7 +6925,7 @@ export const ChatView = memo(function ChatView({
                 )}
 
                 {showPostMeta && parsedAi.metaText && (
-                  <div className="mt-4 rounded-xl border border-dashed border-white/[0.12] bg-[#101828]/80 p-3 font-mono text-xs whitespace-pre-wrap text-slate-400">
+                  <div className="mt-4 min-w-0 max-w-full rounded-xl border border-dashed border-white/[0.12] bg-[#101828]/80 p-3 font-mono text-xs whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-slate-400">
                     {parsedAi.metaText}
                   </div>
                 )}

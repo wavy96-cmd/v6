@@ -227,6 +227,10 @@ type ProseBlock =
       initialMetaDepth: number;
     }
   | {
+      kind: 'hud_card';
+      text: string;
+    }
+  | {
       kind: 'wave_mind';
       text: string;
       unclosed?: boolean;
@@ -360,14 +364,63 @@ function findUnclosedSpecialBlockEnd(
   return candidate.length;
 }
 
+const HUD_EMOJI_LINE_RE =
+  /^(?:⚽|🏟️|📅|⭐|⚡|🔥|💎|🌐|👔|💰|📊|❤️|🏠|🤝|📍|🕒|🏆|🎯|📈|👥|💵|🎮|🛡️|⚔️|🎒|📌|📋|🧬|💫)/u;
+
+const HUD_TITLE_LINE_RE =
+  /^(?:⚽\s*)?\[(?:EA\s*(?:SPORTS\s*)?FC\s*26[^\]]*HUD|[^\]]*(?:PLAYER\s+CAREER\s+HUD|STATUS\s+HUD|BẢNG\s+TRẠNG\s+THÁI|THÔNG\s+TIN\s+HIỆN\s+TẠI)[^\]]*)\]/i;
+
+function isHudStatusParagraph(part: string): boolean {
+  const trimmed = part.trim();
+  if (!trimmed) return false;
+  if (
+    /⚽?\s*\[EA\s*(?:SPORTS\s*)?FC\s*26\s*[·|]\s*PLAYER\s*CAREER\s*HUD\]/i.test(
+      trimmed,
+    )
+  ) {
+    return true;
+  }
+  const lines = trimmed
+    .split('\n')
+    .map((ln) => ln.trim())
+    .filter(Boolean);
+  if (lines.length < 4) return false;
+  const hudLineCount = lines.filter(
+    (ln) => HUD_EMOJI_LINE_RE.test(ln) || HUD_TITLE_LINE_RE.test(ln),
+  ).length;
+  return hudLineCount >= 4 && hudLineCount / lines.length >= 0.6;
+}
+
+function stripResidualFenceWrappers(raw: string, isStreaming = false): string {
+  let out = String(raw || '')
+    .replace(/\r\n/g, '\n')
+    .replace(
+      /(^|\n)[ \t]*```(?:markdown|md|text|txt|plaintext|plain|hud|status)?[ \t]*\n([\s\S]*?)\n[ \t]*```[ \t]*(?=\n|$)/gi,
+      '$1$2',
+    )
+    .replace(
+      /(^|\n)[ \t]*```(?:markdown|md|text|txt|plaintext|plain|hud|status)?[ \t]*(?=\n|$)/gi,
+      '$1',
+    )
+    .replace(
+      /(^|\n)[ \t]*```(?:markdown|md|text|txt|plaintext|plain|hud|status)[ \t]+/gi,
+      '$1',
+    )
+    .replace(/[ \t]*```[ \t]*(?=\n|$)/g, '');
+
+  if (isStreaming) {
+    out = out.replace(/(^|\n)[ \t]*`{1,3}(?:[a-zA-Z]{0,12})?[ \t]*$/, '$1');
+  }
+  return out;
+}
+
 /**
  * Extracts <wave_mind>...</wave_mind> inner-thought cards and <wave_parallel>/<parallel_world>
  * off-stage parallel-world cards cleanly before paragraph splitting, keeping multi-paragraph
  * content grouped inside a single collapsible card and guaranteeing no raw tag leaks into prose.
  */
 function parseProseBlocks(rawText: string, isStreaming = false): ProseBlock[] {
-  const normalizedInput = String(rawText || '')
-    .replace(/\r\n/g, '\n')
+  const normalizedInput = stripResidualFenceWrappers(rawText, isStreaming)
     .replace(
       /(?:`+|\*\*|__)\s*(?:<|&lt;|＜)\s*(\/?)\s*(?:parallel[\s_-]*world|wave[\s_-]*parallel)\b[^>&＞]*?(?:>|&gt;|＞)\s*(?:`+|\*\*|__)/gi,
       (_m, slash: string) => (slash ? '</wave_parallel>' : '<wave_parallel>'),
@@ -397,6 +450,10 @@ function parseProseBlocks(rawText: string, isStreaming = false): ProseBlock[] {
       .map((p) => p.trim())
       .filter(Boolean);
     for (const part of rawParts) {
+      if (isHudStatusParagraph(part)) {
+        blocks.push({ kind: 'hud_card', text: part });
+        continue;
+      }
       const initialMetaDepth = depth;
       const lines = part.split('\n');
       for (const ln of lines) {
@@ -582,7 +639,7 @@ const WaveMindCard = memo(function WaveMindCard({
             entries.map((entry, i) => (
               <p
                 key={i}
-                className="border-l-2 border-violet-400/35 pl-2.5 whitespace-pre-wrap break-words"
+                className="border-l-2 border-violet-400/35 pl-2.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 max-w-full"
               >
                 {renderStyledRuns(
                   entry,
@@ -725,7 +782,7 @@ const WaveParallelCard = memo(function WaveParallelCard({
               return (
                 <p
                   key={i}
-                  className="whitespace-pre-wrap break-words text-slate-200/95"
+                  className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 max-w-full text-slate-200/95"
                 >
                   {renderStyledRuns(
                     line,
@@ -878,7 +935,7 @@ const MemoParagraph = memo(function MemoParagraph({
 
   return (
     <p
-      className={`whitespace-pre-wrap break-words transition-opacity duration-700 ease-out ${
+      className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 max-w-full transition-opacity duration-700 ease-out ${
         isStandaloneItalicThought
           ? 'border-l-2 border-sky-400/30 pl-3 text-[15px]'
           : ''
@@ -892,6 +949,52 @@ const MemoParagraph = memo(function MemoParagraph({
         />
       )}
     </p>
+  );
+});
+
+interface HudStatusCardProps {
+  content: string;
+  highlightQuery?: string;
+}
+
+const HudStatusCard = memo(function HudStatusCard({
+  content,
+  highlightQuery,
+}: HudStatusCardProps) {
+  const lines = useMemo(
+    () =>
+      content
+        .split(/\r?\n/)
+        .map((ln) => ln.trimEnd())
+        .filter((ln) => ln.trim().length > 0),
+    [content],
+  );
+
+  return (
+    <div className="my-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-emerald-400/20 bg-[#0d1626]/85 px-3 py-2.5 shadow-sm sm:px-4 sm:py-3">
+      <div className="space-y-1 min-w-0 max-w-full text-[12.5px] leading-[1.65] text-slate-200 tabular-nums sm:text-[13.5px]">
+        {lines.map((line, i) => {
+          const isTitle = HUD_TITLE_LINE_RE.test(line.trim());
+          return (
+            <div
+              key={i}
+              className={`min-w-0 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${
+                isTitle
+                  ? 'mb-1.5 border-b border-emerald-400/15 pb-1.5 text-[12px] font-bold tracking-wide text-emerald-300 sm:text-[13px]'
+                  : 'text-slate-200/95'
+              }`}
+            >
+              {renderStyledRuns(
+                line,
+                highlightQuery,
+                false,
+                isTitle ? 'text-emerald-300 font-semibold' : 'text-slate-200/95',
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 });
 
@@ -942,7 +1045,7 @@ export const ProseRenderer = memo(function ProseRenderer({
 
   if (!blocks.length) {
     return (
-      <div className="space-y-3.5">
+      <div className="min-w-0 max-w-full space-y-3.5">
         {openingSlot}
         <p
           className={`text-sm text-slate-400 transition-opacity duration-700 ease-out ${
@@ -965,7 +1068,7 @@ export const ProseRenderer = memo(function ProseRenderer({
 
   return (
     <div
-      className={`space-y-3.5 text-[15.5px] leading-[1.8] tracking-[0.006em] transition-opacity duration-700 ease-out ${
+      className={`min-w-0 max-w-full space-y-3.5 text-[15.5px] leading-[1.8] tracking-[0.006em] transition-opacity duration-700 ease-out ${
         isStreaming ? 'opacity-[0.88]' : 'opacity-100'
       }`}
     >
@@ -988,6 +1091,11 @@ export const ProseRenderer = memo(function ProseRenderer({
             />
           ) : block.kind === 'fate_ui' ? (
             <FateUiBlock content={block.text} unclosed={block.unclosed} />
+          ) : block.kind === 'hud_card' ? (
+            <HudStatusCard
+              content={block.text}
+              highlightQuery={highlightQuery}
+            />
           ) : (
             <MemoParagraph
               part={block.text}

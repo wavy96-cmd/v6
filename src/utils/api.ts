@@ -3388,6 +3388,7 @@ export function buildMessagesPayload(
       isHighLengthMode
         ? `4. KHÓA SÀN TRƯỜNG THIÊN (TỐI THIỂU 2.500–3.500 CHỮ CHÍNH VĂN HIỂN THỊ): BẮT BUỘC phần chính văn tự sự đạt tối thiểu 2.500–3.500 chữ (mục tiêu chuẩn ${resolvedMinWords.toLocaleString('vi-VN')}–${resolvedMaxWords.toLocaleString('vi-VN')} chữ; KHÔNG tính <lk_cot>, <lk_mind>, <wave_mind>, <lk_parallel>, <wave_parallel>, <UpdateVariable>, <mvu_state> hay <lk_choices>). Cấm bắt chước độ dài các lượt trước, cấm khép cảnh sớm, phải triển khai đủ 3 lớp (tả sâu không gian/ánh sáng/chuyển động/vi biểu cảm; hội thoại nhiều nhịp kèm tâm lý xen kẽ không tóm tắt; diễn biến tiếp nối mở tình huống mới). Riêng khối biến cuối lượt (<UpdateVariable> / <mvu_state>) chỉ xuất đúng các trường thay đổi sau khi chính văn đã đủ dung lượng.`
         : '4. ĐỘ DÀI CHÍNH VĂN CHUẨN CHI TIẾT (2.500 – 3.500 CHỮ): Viết chính văn tự sự đạt 2.500 – 3.500 chữ mỗi lượt (không tính thẻ hệ thống) — triển khai đủ 3 lớp tả sâu không gian/ánh sáng/chuyển động/vi biểu cảm, hội thoại nhiều nhịp kèm tâm lý xen kẽ (không tóm tắt) và diễn biến mở tình huống mới; khối biến cuối lượt (<UpdateVariable> / <mvu_state>) chỉ ghi đúng các trường thay đổi.',
+      '5. TUYỆT ĐỐI KHÔNG bọc chính văn hay bất kỳ bảng trạng thái/HUD cuối lượt nào bằng ```markdown, ```text, ```md hay cặp dấu ``` — xuất trực tiếp từng dòng văn bản thuần.',
     ].join('\n'),
   });
 
@@ -3990,7 +3991,7 @@ function buildContinueFragmentMessages(
       : []),
     ...(mvuEligibility.eligible && mvuEligibility.flavor === 'football'
       ? [
-          '5. Khi kết thúc lượt EA SPORTS FC 26: BẮT BUỘC xuất đủ 13 dòng markdown code block `⚽ [EA FC 26 · PLAYER CAREER HUD]` (đủ cả 3 dòng cuối ❤️ Tình cảm / Hẹn hò, 🏠 Gia đình & Hậu phương, 🤝 Quan hệ nổi bật) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
+          '5. Khi kết thúc lượt EA SPORTS FC 26: BẮT BUỘC xuất đủ 13 dòng bảng trạng thái `⚽ [EA FC 26 · PLAYER CAREER HUD]` dạng văn bản thuần từng dòng (đủ cả 3 dòng cuối ❤️ Tình cảm / Hẹn hò, 🏠 Gia đình & Hậu phương, 🤝 Quan hệ nổi bật; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown hay ```) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
         ]
       : []),
     ...(isShowbizWorldForLyricPacing(state, mvuEligibility) ||

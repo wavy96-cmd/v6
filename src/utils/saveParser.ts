@@ -602,6 +602,46 @@ export function parseStoryTurnStream(
     }
   };
 
+  const stripMarkdownCodeFenceWrappers = (
+    input: string,
+    streamingMode = false,
+  ): string => {
+    try {
+      let out = String(input || '');
+      if (!out) return '';
+
+      // 1. Unwrap complete fenced markdown/text/hud/status or bare ``` blocks while preserving all inner lines
+      out = out.replace(
+        /(^|\r?\n)[ \t]*```(?:markdown|md|text|txt|plaintext|plain|hud|status)?[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```[ \t]*(?=\r?\n|$)/gi,
+        '$1$2',
+      );
+
+      // 2. Strip any remaining standalone/unclosed opening or closing fence lines (common during streaming or unclosed HUD blocks)
+      out = out
+        .replace(
+          /(^|\r?\n)[ \t]*```(?:markdown|md|text|txt|plaintext|plain|hud|status)?[ \t]*(?=\r?\n|$)/gi,
+          '$1',
+        )
+        .replace(
+          /(^|\r?\n)[ \t]*```(?:markdown|md|text|txt|plaintext|plain|hud|status)[ \t]+/gi,
+          '$1',
+        )
+        .replace(/[ \t]*```[ \t]*(?=\r?\n|$)/g, '');
+
+      // 3. During active streaming, hold back trailing partial backtick openers like `` or ```mark
+      if (streamingMode) {
+        out = out.replace(
+          /(^|\r?\n)[ \t]*`{1,3}(?:[a-zA-Z]{0,12})?[ \t]*$/,
+          '$1',
+        );
+      }
+
+      return out;
+    } catch {
+      return String(input || '');
+    }
+  };
+
   let sanitizedWorking = stripVariableUpdateBlocksSafely(
     normalizeParallelWorldTags(working),
   )
@@ -614,6 +654,11 @@ export function parseStoryTurnStream(
     .replace(/<image_prompts\b[^>]*>[\s\S]*?(?:<\/image_prompts>|$)/gi, '')
     .replace(/<state_update\b[^>]*>[\s\S]*?(?:<\/state_update>|$)/gi, '')
     .replace(/<finish\b[^>]*>[\s\S]*?(?:<\/finish>|$)/gi, '');
+
+  sanitizedWorking = stripMarkdownCodeFenceWrappers(
+    sanitizedWorking,
+    isStreaming,
+  );
 
   // While streaming with raw tags hidden, hold back an incomplete trailing `<...` tag fragment
   if (isStreaming && !showRawTags) {
