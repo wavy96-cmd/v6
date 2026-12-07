@@ -5,6 +5,7 @@ import {
   normalizeCharacterKey,
 } from '../utils/characterUtils';
 import { findMatchRanges } from '../utils/search';
+import { reconcileSelfContainedFootballHudInText } from '../utils/footballMvuHelper';
 import { CharacterNameBadge } from './CharacterNameBadge';
 import { FateUiBlock } from './FateUiBlock';
 
@@ -423,7 +424,10 @@ function stripResidualFenceWrappers(raw: string, isStreaming = false): string {
  * content grouped inside a single collapsible card and guaranteeing no raw tag leaks into prose.
  */
 function parseProseBlocks(rawText: string, isStreaming = false): ProseBlock[] {
-  const normalizedInput = stripResidualFenceWrappers(rawText, isStreaming)
+  const hudSafeInput = isStreaming
+    ? rawText
+    : reconcileSelfContainedFootballHudInText(rawText);
+  const normalizedInput = stripResidualFenceWrappers(hudSafeInput, isStreaming)
     .replace(
       /(?:`+|\*\*|__)\s*(?:<|&lt;|＜)\s*(\/?)\s*(?:parallel[\s_-]*world|wave[\s_-]*parallel)\b[^>&＞]*?(?:>|&gt;|＞)\s*(?:`+|\*\*|__)/gi,
       (_m, slash: string) => (slash ? '</wave_parallel>' : '<wave_parallel>'),

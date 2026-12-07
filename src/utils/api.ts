@@ -4059,7 +4059,7 @@ function buildContinueFragmentMessages(
       : []),
     ...(mvuEligibility.eligible && mvuEligibility.flavor === 'football'
       ? [
-          '5. Khi kết thúc lượt EA SPORTS FC 26: BẮT BUỘC xuất đủ 14 dòng bảng trạng thái `⚽ [EA FC 26 · PLAYER CAREER HUD]` dạng văn bản thuần từng dòng (đủ dòng 🏦 Số dư tài khoản & 💎 Tài sản và 3 dòng cuối ❤️ Tình cảm / Hẹn hò, 🏠 Gia đình & Hậu phương, 🤝 Quan hệ nổi bật; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown hay ```) rồi xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
+          '5. Khi kết thúc lượt EA SPORTS FC 26: BẮT BUỘC xuất đủ 14 dòng bảng trạng thái `⚽ [EA FC 26 · PLAYER CAREER HUD]` dạng văn bản thuần từng dòng (đủ dòng 🏦 Số dư tài khoản & 💎 Tài sản và 3 dòng cuối ❤️ Tình cảm / Hẹn hò, 🏠 Gia đình & Hậu phương, 🤝 Quan hệ nổi bật; TUYỆT ĐỐI KHÔNG bọc bằng ```markdown hay ```). Nếu Tổng XP >= xpNext (LEVEL UP): BẮT BUỘC cộng +1 vào OVR (tối đa tới POT), cộng +1 đến +2 vào 1–2 chỉ số vị trí, trừ XP về phần dư, tăng xpNext (+100/+200) và ghi `⭐ OVR: [OVR mới] (+1 LEVEL UP!) (Tiềm năng: [POT]) | 📈 XP: [XP dư]/[xpNext mới] (+[XP nhận])` — CẤM báo "Đã lên cấp!" hoặc tăng xpNext mà giữ nguyên OVR cũ. Sau đó xuất `<mvu_state>...</mvu_state>` đồng bộ 1-1 ngay trước `<lk_choices>`.',
         ]
       : []),
     ...(mvuEligibility.eligible && mvuEligibility.flavor === 'webnovel'

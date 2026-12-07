@@ -288,12 +288,273 @@ export function sanitizeMvuFootballMeta(
   };
 }
 
+export function hasFootballLevelUpMarker(text: string): boolean {
+  return /đã\s*lên\s*cấp|lên\s*cấp\s*!|\blevel\s*up\b|thăng\s*cấp|\+\s*1\s*ovr\b/i.test(
+    String(text || ''),
+  );
+}
+
+export function pickFootballPositionBoostStats(
+  position: string,
+): Array<keyof MvuFootballStats> {
+  const p = String(position || '').toUpperCase();
+  if (/\b(?:GK|CB|CDM|LB|RB|LWB|RWB|SW)\b/.test(p)) {
+    return ['def', 'phy'];
+  }
+  if (/\b(?:CM|CAM|LM|RM)\b/.test(p)) {
+    return ['pas', 'dri'];
+  }
+  if (/\b(?:LW|RW|W)\b/.test(p)) {
+    return ['pac', 'dri'];
+  }
+  if (/\b(?:ST|CF)\b/.test(p)) {
+    return ['sho', 'pac'];
+  }
+  return ['pac', 'sho'];
+}
+
+function extractFootballHudSlice(source: string): {
+  hudIdx: number;
+  sliceEnd: number;
+  hudBlock: string;
+} | null {
+  const hudIdx = source.search(
+    /⚽?\s*\[EA\s*(?:SPORTS\s*)?FC\s*26\s*[·|]\s*PLAYER\s*CAREER\s*HUD\]/i,
+  );
+  if (hudIdx === -1) return null;
+  const afterHeader = source.slice(hudIdx);
+  const endFenceIdx = afterHeader.indexOf('```');
+  const nextTagIdx = afterHeader.search(
+    /<(?:mvu_state|lk_choices|story_image_prompts)\b/i,
+  );
+  const candidates = [endFenceIdx, nextTagIdx].filter((idx) => idx > 10);
+  const sliceEnd =
+    candidates.length > 0
+      ? Math.min(...candidates)
+      : Math.min(afterHeader.length, 2600);
+  return {
+    hudIdx,
+    sliceEnd,
+    hudBlock: afterHeader.slice(0, sliceEnd),
+  };
+}
+
+export function enforceFootballLevelUpConsistency(
+  meta: MvuFootballMeta,
+  options?: {
+    prev?: MvuFootballMeta;
+    hudText?: string;
+  },
+): {
+  meta: MvuFootballMeta;
+  leveledUp: boolean;
+  statsChanged: boolean;
+} {
+  const prev = options?.prev;
+  let ovr = clampInt(meta.ovr, 40, 99, 75);
+  const pot = Math.max(ovr, clampInt(meta.potential, 50, 99, 91));
+  let xpCurrent = clampInt(meta.xpCurrent, 0, 999_999, 0);
+  let xpRequired = clampInt(meta.xpRequired, 100, 999_999, 2000);
+  const nextStats: MvuFootballStats = { ...meta.stats };
+
+  let leveledUp = false;
+  let loops = 0;
+
+  // 1. Deterministic rollover whenever xpCurrent >= xpRequired
+  while (xpCurrent >= xpRequired && xpRequired > 0 && loops < 10) {
+    xpCurrent -= xpRequired;
+    xpRequired = Math.min(999_999, xpRequired + 200);
+    if (ovr < pot) {
+      ovr = Math.min(pot, ovr + 1);
+      leveledUp = true;
+    }
+    loops += 1;
+  }
+
+  // 2. Catch silent level-ups where AI wrote "Đã lên cấp!" / "LEVEL UP" or raised xpRequired without incrementing OVR
+  const hudSlice = options?.hudText
+    ? extractFootballHudSlice(options.hudText)?.hudBlock || ''
+    : '';
+  const hasLevelMarker = hudSlice ? hasFootballLevelUpMarker(hudSlice) : false;
+  const xpNextRaised = Boolean(prev && xpRequired > prev.xpRequired);
+
+  if (
+    prev &&
+    (hasLevelMarker || xpNextRaised) &&
+    ovr <= prev.ovr &&
+    ovr < pot &&
+    !leveledUp
+  ) {
+    ovr = Math.min(pot, prev.ovr + 1);
+    leveledUp = true;
+  }
+
+  // 3. Ensure at least 1-2 position-matched component stats rise (+1) if AI left all 6 unchanged on level-up
+  let statsChanged = false;
+  if (leveledUp) {
+    const prevStats = prev?.stats;
+    const statsUnchangedFromPrev =
+      !prevStats ||
+      (nextStats.pac === prevStats.pac &&
+        nextStats.sho === prevStats.sho &&
+        nextStats.pas === prevStats.pas &&
+        nextStats.dri === prevStats.dri &&
+        nextStats.def === prevStats.def &&
+        nextStats.phy === prevStats.phy);
+    if (statsUnchangedFromPrev) {
+      const targets = pickFootballPositionBoostStats(meta.position);
+      for (const key of targets) {
+        const curVal = nextStats[key];
+        if (curVal < 99) {
+          nextStats[key] = curVal + 1;
+          statsChanged = true;
+        }
+      }
+    }
+  }
+
+  return {
+    meta: {
+      ...meta,
+      ovr,
+      potential: pot,
+      xpCurrent,
+      xpRequired,
+      stats: nextStats,
+    },
+    leveledUp,
+    statsChanged,
+  };
+}
+
+export function patchFootballHudTextWithMeta(
+  text: string,
+  meta: MvuFootballMeta,
+  opts?: {
+    leveledUp?: boolean;
+    statsChanged?: boolean;
+    updateJsonBlock?: boolean;
+  },
+): string {
+  let out = String(text || '');
+  const slice = extractFootballHudSlice(out);
+  if (slice) {
+    const lines = slice.hudBlock.split(/\r?\n/);
+    const updatedLines = lines.map((line) => {
+      if (/OVR\s*:/i.test(line)) {
+        let nextLine = line.replace(
+          /OVR\s*:\s*\d{2,3}(?:\s*\([^)]*(?:LEVEL\s*UP|lên\s*cấp)[^)]*\))?/i,
+          opts?.leveledUp
+            ? `OVR: ${meta.ovr} (+1 LEVEL UP!)`
+            : `OVR: ${meta.ovr}`,
+        );
+        nextLine = nextLine.replace(
+          /XP\s*:\s*[\d.,]+\s*\/\s*[\d.,]+(\s*XP)?/i,
+          (_m, xpUnit?: string) =>
+            `XP: ${meta.xpCurrent}/${meta.xpRequired}${xpUnit || ''}`,
+        );
+        return nextLine;
+      }
+      if (
+        opts?.statsChanged &&
+        (/Chỉ\s*số\s*:/i.test(line) || /\bPAC\b/i.test(line))
+      ) {
+        return line.replace(
+          /\bPAC\s*:?\s*\d{2,3}\s*[·|,/\s]+SHO\s*:?\s*\d{2,3}\s*[·|,/\s]+PAS\s*:?\s*\d{2,3}\s*[·|,/\s]+DRI\s*:?\s*\d{2,3}\s*[·|,/\s]+DEF\s*:?\s*\d{2,3}\s*[·|,/\s]+PHY\s*:?\s*\d{2,3}/i,
+          `PAC ${meta.stats.pac} · SHO ${meta.stats.sho} · PAS ${meta.stats.pas} · DRI ${meta.stats.dri} · DEF ${meta.stats.def} · PHY ${meta.stats.phy}`,
+        );
+      }
+      return line;
+    });
+    const patchedHud = updatedLines.join('\n');
+    out =
+      out.slice(0, slice.hudIdx) +
+      patchedHud +
+      out.slice(slice.hudIdx + slice.sliceEnd);
+  }
+
+  if (opts?.updateJsonBlock) {
+    out = out.replace(
+      /(<mvu_state\b[^>]*>)([\s\S]*?)(<\/mvu_state\s*>)/i,
+      (full, openTag: string, jsonBody: string, closeTag: string) => {
+        try {
+          const parsed = JSON.parse(jsonBody.trim());
+          if (!parsed || typeof parsed !== 'object') return full;
+          if (parsed.destiny && typeof parsed.destiny === 'object') {
+            parsed.destiny.realm = `OVR ${meta.ovr} · POT ${meta.potential}`;
+          }
+          if (parsed.football && typeof parsed.football === 'object') {
+            parsed.football = {
+              ...parsed.football,
+              ovr: meta.ovr,
+              potential: meta.potential,
+              xpCurrent: meta.xpCurrent,
+              xpRequired: meta.xpRequired,
+              stats: {
+                ...(parsed.football.stats || {}),
+                ...meta.stats,
+              },
+            };
+          }
+          return `${openTag}\n${JSON.stringify(parsed)}\n${closeTag}`;
+        } catch {
+          return full;
+        }
+      },
+    );
+  }
+
+  return out;
+}
+
+export function reconcileSelfContainedFootballHudInText(text: string): string {
+  const source = String(text || '');
+  if (
+    !/⚽?\s*\[EA\s*(?:SPORTS\s*)?FC\s*26\s*[·|]\s*PLAYER\s*CAREER\s*HUD\]/i.test(
+      source,
+    )
+  ) {
+    return source;
+  }
+  const slice = extractFootballHudSlice(source);
+  if (!slice) return source;
+  const ovrLine = slice.hudBlock
+    .split(/\r?\n/)
+    .find((l) => /OVR\s*:/i.test(l) && /XP\s*:/i.test(l));
+  if (!ovrLine) return source;
+
+  const xpPair = ovrLine.match(/XP\s*:\s*([\d.,]+)\s*\/\s*([\d.,]+)/i);
+  if (!xpPair?.[1] || !xpPair?.[2]) return source;
+  const rawCur = Number(xpPair[1].replace(/[,.\s]/g, ''));
+  const rawReq = Number(xpPair[2].replace(/[,.\s]/g, ''));
+  if (!Number.isFinite(rawCur) || !Number.isFinite(rawReq) || rawReq <= 0) {
+    return source;
+  }
+  if (rawCur < rawReq) return source;
+
+  const parsed = parseFootballCareerHudFromText(source);
+  if (!parsed) return source;
+  const rawOvrMatch = ovrLine.match(/OVR\s*:\s*(\d{2,3})/i);
+  const rawOvr = rawOvrMatch?.[1] ? Number(rawOvrMatch[1]) : parsed.ovr;
+  return patchFootballHudTextWithMeta(source, parsed, {
+    leveledUp: parsed.ovr > rawOvr,
+    statsChanged: parsed.ovr > rawOvr,
+  });
+}
+
 export function mergeMvuFootballMeta(
   prev?: MvuFootballMeta,
   incoming?: MvuFootballMeta,
+  options?: { hudText?: string },
 ): MvuFootballMeta | undefined {
   if (!prev && !incoming) return undefined;
-  if (!prev) return incoming;
+  if (!prev) {
+    return incoming
+      ? enforceFootballLevelUpConsistency(incoming, {
+          hudText: options?.hudText,
+        }).meta
+      : undefined;
+  }
   if (!incoming) return prev;
 
   const relMap = new Map<string, MvuFootballRelationship>();
@@ -304,7 +565,7 @@ export function mergeMvuFootballMeta(
     if (r?.name) relMap.set(r.name.trim().toLowerCase(), r);
   }
 
-  return {
+  const merged: MvuFootballMeta = {
     ...prev,
     ...incoming,
     cashBalance:
@@ -335,6 +596,11 @@ export function mergeMvuFootballMeta(
         : prev.playStylesPlus,
     featuredRelationships: Array.from(relMap.values()).slice(0, 16),
   };
+
+  return enforceFootballLevelUpConsistency(merged, {
+    prev,
+    hudText: options?.hudText,
+  }).meta;
 }
 
 function parseIntFromChunk(chunk: string, pattern: RegExp): number | undefined {
@@ -444,12 +710,12 @@ export function parseFootballCareerHudFromText(
     }
 
     if (/OVR\s*:/i.test(line)) {
-      const ovrVal = parseIntFromChunk(line, /OVR\s*:\s*(\d{2})/i);
+      const ovrVal = parseIntFromChunk(line, /OVR\s*:\s*(\d{2,3})/i);
       if (ovrVal !== undefined) patch.ovr = ovrVal;
-      const potVal = parseIntFromChunk(line, /Tiềm\s*năng\s*:\s*(\d{2})/i);
+      const potVal = parseIntFromChunk(line, /(?:Tiềm\s*năng|POT)\s*:\s*(\d{2,3})/i);
       if (potVal !== undefined) patch.potential = potVal;
       const xpMatch = line.match(
-        /XP\s*:\s*([\d.,]+)\s*\/\s*([\d.,]+)\s*(?:XP)?(?:\s*\(\+?([\d.,]+)\s*XP\))?/i,
+        /XP\s*:\s*([\d.,]+)\s*\/\s*([\d.,]+)(?:\s*XP)?(?:\s*\(\+?([\d.,]+)(?:\s*XP)?[^)]*\))?/i,
       );
       if (xpMatch) {
         const cur = parseIntFromChunk(xpMatch[1], /(\d+)/);
@@ -621,7 +887,7 @@ export function parseFootballCareerHudFromText(
       ? { weeklyWageEurK: resolvedWageForBase }
       : {}),
   });
-  return sanitizeMvuFootballMeta(
+  const sanitized = sanitizeMvuFootballMeta(
     {
       ...base,
       ...patch,
@@ -630,4 +896,9 @@ export function parseFootballCareerHudFromText(
     },
     prev,
   );
+  if (!sanitized) return undefined;
+  return enforceFootballLevelUpConsistency(sanitized, {
+    prev,
+    hudText: hudBlock,
+  }).meta;
 }

@@ -154,6 +154,10 @@ import {
   type ShowbizTurnsSanitizeContext,
 } from './utils/mvuState';
 import {
+  enforceFootballLevelUpConsistency,
+  patchFootballHudTextWithMeta,
+} from './utils/footballMvuHelper';
+import {
   applyDirectMainCharacterSwitch,
   type DirectMcSwitchInput,
 } from './utils/mcRename';
@@ -6981,6 +6985,58 @@ export default function App() {
               });
             } catch {
               extractedMvuState = rawExtractedMvuState;
+            }
+            if (
+              mvuEligibilityForSave.flavor === 'football' &&
+              extractedMvuState?.football
+            ) {
+              const prevFoot = previousMvuBeforeTurn?.football;
+              const enforced = enforceFootballLevelUpConsistency(
+                extractedMvuState.football,
+                {
+                  prev: prevFoot,
+                  hudText: rawFinalText || finalText,
+                },
+              );
+              const didOvrIncrease =
+                enforced.leveledUp ||
+                Boolean(prevFoot && enforced.meta.ovr > prevFoot.ovr);
+              extractedMvuState = {
+                ...extractedMvuState,
+                destiny: {
+                  ...extractedMvuState.destiny,
+                  realm: `OVR ${enforced.meta.ovr} · POT ${enforced.meta.potential}`,
+                },
+                football: enforced.meta,
+              };
+              const hudNeedsPatch =
+                enforced.leveledUp ||
+                enforced.statsChanged ||
+                didOvrIncrease ||
+                /⚽?\s*\[EA\s*(?:SPORTS\s*)?FC\s*26\s*[·|]\s*PLAYER\s*CAREER\s*HUD\]/i.test(
+                  finalText,
+                );
+              if (hudNeedsPatch) {
+                finalText = patchFootballHudTextWithMeta(
+                  finalText,
+                  enforced.meta,
+                  {
+                    leveledUp: didOvrIncrease,
+                    statsChanged: enforced.statsChanged,
+                  },
+                );
+                if (rawFinalText) {
+                  rawFinalText = patchFootballHudTextWithMeta(
+                    rawFinalText,
+                    enforced.meta,
+                    {
+                      leveledUp: didOvrIncrease,
+                      statsChanged: enforced.statsChanged,
+                      updateJsonBlock: true,
+                    },
+                  );
+                }
+              }
             }
           } else {
             extractedMvuState = rawExtractedMvuState;

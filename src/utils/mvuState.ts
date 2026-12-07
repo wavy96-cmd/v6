@@ -157,6 +157,7 @@ import {
 import {
   computeDefaultFootballCashBalance,
   createDefaultFootballMeta,
+  enforceFootballLevelUpConsistency,
   formatFootballCashEur,
   formatFootballWageEurK,
   mergeMvuFootballMeta,
@@ -6207,13 +6208,26 @@ export function extractMvuStateFromText(
 
     if (parsedFromJson) {
       if (hudMeta) {
-        const mergedFootball =
-          mergeMvuFootballMeta(parsedFromJson.football, hudMeta) || hudMeta;
+        const rawMergedFootball =
+          mergeMvuFootballMeta(parsedFromJson.football, hudMeta, {
+            hudText: withoutDrafts,
+          }) || hudMeta;
+        const mergedFootball = enforceFootballLevelUpConsistency(
+          rawMergedFootball,
+          {
+            prev: options?.previousMvu?.football,
+            hudText: withoutDrafts,
+          },
+        ).meta;
         const syncedCash =
           mergedFootball.cashBalance ??
           computeDefaultFootballCashBalance(mergedFootball.weeklyWageEurK);
         return {
           ...parsedFromJson,
+          destiny: {
+            ...parsedFromJson.destiny,
+            realm: `OVR ${mergedFootball.ovr} · POT ${mergedFootball.potential}`,
+          },
           vitals: {
             ...(parsedFromJson.vitals || { hp: { current: 100, max: 100 } }),
             condition:
@@ -6265,6 +6279,23 @@ export function extractMvuStateFromText(
           parsedFromJson,
           options?.mcName,
         );
+      }
+      if (parsedFromJson.football) {
+        const enforcedFootball = enforceFootballLevelUpConsistency(
+          parsedFromJson.football,
+          {
+            prev: options?.previousMvu?.football,
+            hudText: withoutDrafts,
+          },
+        ).meta;
+        return {
+          ...parsedFromJson,
+          destiny: {
+            ...parsedFromJson.destiny,
+            realm: `OVR ${enforcedFootball.ovr} · POT ${enforcedFootball.potential}`,
+          },
+          football: enforcedFootball,
+        };
       }
       return parsedFromJson;
     }
@@ -8784,6 +8815,7 @@ export function mergeMvuSnapshotPreservingHistory(options: {
   const mergedFootball = mergeMvuFootballMeta(
     basePrev.football,
     incoming.football,
+    { hudText: currentTurnRawAssistant || currentTurnProse },
   );
   const mergedWebnovel = mergeMvuWebnovelMeta(
     basePrev.webnovel,
@@ -8933,6 +8965,10 @@ export function mergeMvuSnapshotPreservingHistory(options: {
         computeDefaultFootballCashBalance(mergedFootball.weeklyWageEurK);
       return {
         ...combinedSnapshot,
+        destiny: {
+          ...combinedSnapshot.destiny,
+          realm: `OVR ${mergedFootball.ovr} · POT ${mergedFootball.potential}`,
+        },
         vitals: {
           ...(combinedSnapshot.vitals || { hp: { current: 100, max: 100 } }),
           currency: `Số dư ${formatFootballCashEur(syncedCash)} · ${formatFootballWageEurK(mergedFootball.weeklyWageEurK)}`,
@@ -10644,6 +10680,15 @@ export function buildMvuSystemPromptDirective(options: {
       '3. QUY TẮC TÀI CHÍNH, SỐ DƯ KHỞI ĐẦU & CỘNG DỒN LƯƠNG THƯỞNG (`cashBalance`): Ở lượt khởi đầu, `cashBalance` BẮT BUỘC phải tỷ lệ thuận với `weeklyWageEurK` (lấy khoảng `weeklyWage * 12` đến `weeklyWage * 20` làm số dư tiết kiệm khởi đầu; nếu `weeklyWageEurK >= 100` tức lương từ `€100K/tuần` trở lên thì số dư khởi đầu TỐI THIỂU từ `€1,500,000` trở lên, ví dụ trụ cột lương `€140K/tuần` thì số dư khởi đầu khoảng `€2.1M–€2.8M`), TUYỆT ĐỐI KHÔNG đặt số dư thấp vô lý kiểu `€45,000`. Qua các lượt sau, mỗi khi thời gian (`dateLabel`) trôi qua theo tuần/tháng hoặc khi nhận thưởng trận đấu/bàn thắng/danh hiệu/hợp đồng quảng cáo, BẮT BUỘC phải cộng dồn tiền lương tuần (`weeklyWageEurK`) và tiền thưởng hợp lý vào `cashBalance` (và trừ đi khi mua biệt thự, siêu xe, đồng hồ hay đầu tư lớn).',
       '',
       '[SYSTEM INSTRUCTION — MVU & FC 26 PLAYER STATUS CARD (14 DÒNG)]',
+      'QUY TẮC TÍNH TOÁN LEVEL UP & CỘNG +1 OVR BẮT BUỘC:',
+      '- Trước khi xuất HUD ở cuối lượt, AI PHẢI lấy `XP hiện tại` + `XP vừa nhận trong lượt`.',
+      '- Nếu tổng `XP >= XP tối đa (xpNext / xpRequired)`: BẮT BUỘC kích hoạt **LEVEL UP**, thực hiện ĐỒNG THỜI 4 thao tác sau:',
+      '  (a) Cộng trực tiếp **+1 vào OVR** (VD: `OVR: 85` -> `OVR: 86`, chỉ dừng khi chạm trần `Tiềm năng (POT)`).',
+      '  (b) Cộng **+1 đến +2** vào 1–2 chỉ số thành phần phù hợp vị trí thi đấu (`PAC`, `SHO`, `PAS`, `DRI`, `DEF`, `PHY`).',
+      '  (c) Reset `XP` về phần dư (`Tổng XP - xpNext`) và tăng mốc `xpNext` lên `+100` hoặc `+200` XP.',
+      '  (d) Ghi rõ ngay cạnh dòng OVR/XP: `⭐ OVR: [OVR mới] (+1 LEVEL UP!) (Tiềm năng: [POT]) | 📈 XP: [XP dư]/[xpNext mới] (+[XP nhận])`.',
+      '- TUYỆT ĐỐI CẤM xuất chữ "Đã lên cấp!" hoặc tăng `xpNext` mà giữ nguyên con số `OVR` của lượt trước!',
+      '',
       'SAU KHI VIẾT XONG TOÀN BỘ CHÍNH VĂN (đã đóng </content> nếu có dùng thẻ <content>), VÀ NGAY TRƯỚC THẺ `<mvu_state>` & `<lk_choices>`, AI BẮT BUỘC PHẢI XUẤT CHÍNH XÁC BẢNG TRẠNG THÁI 14 DÒNG SAU ĐÂY DƯỚI DẠNG VĂN BẢN THUẦN TỪNG DÒNG (KHÔNG ĐƯỢC BỎ SÓT BẤT KỲ DÒNG NÀO, ĐẶC BIỆT LÀ DÒNG 🏦 SỐ DƯ/TÀI SẢN VÀ 3 DÒNG CUỐI ❤️ / 🏠 / 🤝). TUYỆT ĐỐI KHÔNG bọc bảng trạng thái này bằng ```markdown, ```text hay cặp dấu ```:',
       '⚽ [EA FC 26 · PLAYER CAREER HUD]',
       '🏟️ CLB: [Tên CLB] | 🎯 Vị trí: [Vị trí (FC IQ Role)]',
