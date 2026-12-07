@@ -76,17 +76,17 @@ export function getDefaultCorruptionLabel(level: number): string {
   return 'Tinh thần ổn định · Thanh sạch';
 }
 
-function cleanStringList(raw: unknown, limit = 6): string[] {
+function cleanStringList(raw: unknown, limit = 6, itemMaxLen = 60): string[] {
   if (Array.isArray(raw)) {
     return raw
-      .map((x) => cleanStr(x, 60))
+      .map((x) => cleanStr(x, itemMaxLen))
       .filter(Boolean)
       .slice(0, limit);
   }
   if (typeof raw === 'string') {
     return raw
       .split(/[,/·•|]+/)
-      .map((s) => cleanStr(s, 60))
+      .map((s) => cleanStr(s, itemMaxLen))
       .filter(Boolean)
       .slice(0, limit);
   }
@@ -138,6 +138,14 @@ export function sanitizeMvuHunterMeta(
   const creditsLabel =
     cleanStr(raw.creditsLabel ?? raw.points ?? raw.money ?? raw.bounty, 70) ||
     undefined;
+  const cashLabel =
+    cleanStr(raw.cashLabel ?? raw.cashBalance ?? raw.cash ?? raw.funds, 80) ||
+    undefined;
+  const assets = cleanStringList(
+    raw.assets ?? raw.properties ?? raw.holdings ?? raw.safehouses ?? raw.taiSan,
+    12,
+    80,
+  );
   const storyDate = cleanStr(raw.storyDate ?? raw.date, 70) || undefined;
   const headline = cleanStr(raw.headline ?? raw.alert ?? raw.summary, 180) || undefined;
 
@@ -233,7 +241,9 @@ export function sanitizeMvuHunterMeta(
     Boolean(associationName) ||
     Boolean(codename) ||
     Boolean(domainExpansion) ||
+    Boolean(cashLabel) ||
     Boolean(headline) ||
+    assets.length > 0 ||
     signatureSkills.length > 0 ||
     missions.length > 0 ||
     relics.length > 0 ||
@@ -256,6 +266,8 @@ export function sanitizeMvuHunterMeta(
     corruption,
     corruptionLabel,
     ...(creditsLabel ? { creditsLabel } : {}),
+    ...(cashLabel ? { cashLabel } : {}),
+    ...(assets.length > 0 ? { assets } : {}),
     ...(storyDate ? { storyDate } : {}),
     ...(headline ? { headline } : {}),
     ...(missions.length > 0 ? { missions } : {}),
@@ -371,6 +383,21 @@ export function mergeMvuHunterMeta(
       getDefaultCorruptionLabel(inc.corruption ?? prev.corruption),
     ...(inc.creditsLabel || prev.creditsLabel
       ? { creditsLabel: inc.creditsLabel || prev.creditsLabel }
+      : {}),
+    ...(inc.cashLabel || prev.cashLabel
+      ? { cashLabel: inc.cashLabel || prev.cashLabel }
+      : {}),
+    ...((inc.assets && inc.assets.length > 0) || (prev.assets && prev.assets.length > 0)
+      ? {
+          assets: Array.from(
+            new Map(
+              [...(prev.assets || []), ...(inc.assets || [])].map((item) => [
+                normalizeKey(item),
+                item,
+              ]),
+            ).values(),
+          ).slice(0, 12),
+        }
       : {}),
     ...(inc.storyDate || prev.storyDate
       ? { storyDate: inc.storyDate || prev.storyDate }

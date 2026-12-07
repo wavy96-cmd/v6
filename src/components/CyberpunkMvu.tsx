@@ -191,6 +191,7 @@ export const CyberpunkMvu: React.FC<CyberpunkMvuProps> = ({
   const gangEntries = Object.entries(factions.gangs || {});
   const reserveEntries = Object.entries(cyberware.reserveChrome || {});
   const gearEntries = Object.entries(gear || {});
+  const assetEntries = Object.entries(meta.assets || {});
 
   const tabs: Array<{
     id: CyberpunkTabId;
@@ -223,8 +224,8 @@ export const CyberpunkMvu: React.FC<CyberpunkMvuProps> = ({
     },
     {
       id: 'contacts_gear',
-      label: 'Liên lạc & Đồ',
-      count: factions.contacts.length + gearEntries.length,
+      label: 'Liên lạc & Tài sản',
+      count: factions.contacts.length + gearEntries.length + assetEntries.length,
       icon: <Users className="h-3.5 w-3.5" />,
     },
   ];
@@ -985,7 +986,7 @@ export const CyberpunkMvu: React.FC<CyberpunkMvuProps> = ({
               <section className="rounded-xl border border-white/[0.08] bg-[#0b1220] p-4">
                 <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300">
                   <Backpack className="h-3.5 w-3.5" />
-                  Trang Bị & Vật Phẩm ({gearEntries.length})
+                  Trang Bị &amp; Vật Phẩm ({gearEntries.length})
                 </h3>
                 {gearEntries.length === 0 ? (
                   <p className="mt-2.5 text-xs text-slate-500">
@@ -999,6 +1000,32 @@ export const CyberpunkMvu: React.FC<CyberpunkMvuProps> = ({
                         className="rounded-lg border border-white/[0.06] bg-[#070c17] px-3 py-2.5 text-xs"
                       >
                         <div className="font-semibold text-amber-200">{name}</div>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-slate-300">
+                          {desc}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="rounded-xl border border-white/[0.08] bg-[#0b1220] p-4 md:col-span-2">
+                <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                  <Building2 className="h-3.5 w-3.5" />
+                  Tài Sản, Nơi Trú Ẩn &amp; Phương Tiện ({assetEntries.length})
+                </h3>
+                {assetEntries.length === 0 ? (
+                  <p className="mt-2.5 text-xs text-slate-500">
+                    Chưa ghi nhận bất động sản, safehouse, xe bay/mô tô hay ví lạnh/cổ phần nào.
+                  </p>
+                ) : (
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {assetEntries.map(([name, desc]) => (
+                      <article
+                        key={name}
+                        className="rounded-lg border border-emerald-400/20 bg-[#070c17] px-3 py-2.5 text-xs"
+                      >
+                        <div className="font-semibold text-emerald-200">{name}</div>
                         <p className="mt-0.5 text-[11px] leading-relaxed text-slate-300">
                           {desc}
                         </p>

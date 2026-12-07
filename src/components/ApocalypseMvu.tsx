@@ -3,10 +3,12 @@ import {
   Activity,
   AlertTriangle,
   Backpack,
+  Briefcase,
   Building2,
   CalendarClock,
   ChevronDown,
   ChevronUp,
+  Coins,
   Compass,
   Crown,
   Flame,
@@ -651,6 +653,52 @@ export const ApocalypseMvu: React.FC<ApocalypseMvuProps> = ({
                   {frozen.player.goldenFinger.details ||
                     'Chưa có mô tả chi tiết nâng cấp.'}
                 </p>
+              </div>
+
+              {/* Tài Chính Trao Đổi & Tài Sản Cá Nhân */}
+              <div className="rounded-xl bg-[#0e1724]/92 p-3.5 ring-1 ring-inset ring-white/[0.08] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-200">
+                    <Briefcase className="h-4 w-4 text-amber-300" />
+                    <span>Tài Chính Trao Đổi &amp; Tài Sản Cá Nhân</span>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-200 ring-1 ring-inset ring-amber-400/30">
+                    <Coins className="h-3.5 w-3.5 text-amber-300" />
+                    <span>
+                      {frozen.player.currency ||
+                        snapshot?.vitals?.currency ||
+                        snapshot?.apocalypse?.crystalCores?.summary ||
+                        '0 Tinh Hạch · Vật tư trao đổi'}
+                    </span>
+                  </div>
+                </div>
+
+                {(() => {
+                  const personalAssetList =
+                    frozen.player.personalAssets &&
+                    frozen.player.personalAssets.length > 0
+                      ? frozen.player.personalAssets
+                      : snapshot?.apocalypse?.personalAssets || [];
+                  if (personalAssetList.length === 0) {
+                    return (
+                      <p className="text-xs text-slate-400">
+                        Chưa ghi nhận tài sản riêng (biệt thự/căn hộ gia cố, xe bọc thép/xe trượt tuyết, máy phát điện riêng, kho bí mật).
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="flex flex-wrap gap-1.5">
+                      {personalAssetList.map((asset, idx) => (
+                        <span
+                          key={`apoc-asset-${idx}-${asset}`}
+                          className="rounded-lg bg-cyan-500/12 px-2.5 py-1 text-xs font-medium text-cyan-100 ring-1 ring-inset ring-cyan-400/25"
+                        >
+                          {asset}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}

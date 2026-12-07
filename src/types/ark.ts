@@ -2958,6 +2958,8 @@ export interface MvuHongKongMeta {
   cashHkd?: number;
   /** Chuỗi hiển thị tiền mặt (VD: HK$ 280,000) */
   cashLabel?: string;
+  /** Tài sản cá nhân sở hữu (biệt thự, xe sang, đồng hồ Rolex, cổ phiếu...) */
+  personalAssets?: string[];
   /** Mốc thời gian / không khí đêm hiện tại */
   storyDate?: string;
   /** Dòng tin ngắn / tình hình giang hồ đêm nay */
@@ -3093,6 +3095,10 @@ export interface MvuEsportsMeta {
   mediaPressureLabel?: string;
   /** Tiền lương / Ngân sách / Hợp đồng tài trợ */
   salaryLabel?: string;
+  /** Số dư tài khoản / Tiền mặt cá nhân (KRW / CNY / USD / VNĐ) */
+  cashLabel?: string;
+  /** Tài sản cá nhân sở hữu (căn hộ, xe cộ, bộ gear thi đấu, cổ phần...) */
+  assets?: string[];
   /** Hạng Rank đơn / Danh tiếng HLV (VD: Top 1 Thách Đấu Hàn · 1,620 LP) */
   rankTier?: string;
   /** Chỉ số tuyển thủ / đội hình: Mechanics · Macro · Champion Pool · Mental · Synergy */
@@ -3201,6 +3207,10 @@ export interface MvuHunterMeta {
   corruptionLabel?: string;
   /** Quỹ tiền thưởng / Điểm cống hiến Hiệp hội */
   creditsLabel?: string;
+  /** Tiền mặt / Số dư tài khoản dân sự (VNĐ / JPY / USD) */
+  cashLabel?: string;
+  /** Tài sản sở hữu (safehouse, xe cộ, kho ma thạch, bất động sản...) */
+  assets?: string[];
   /** Mốc thời gian / không khí đêm */
   storyDate?: string;
   /** Cảnh báo dị thường / bản tin Hiệp hội */
@@ -3454,6 +3464,8 @@ export interface MvuFrozenPlayerState {
   goldenFinger: MvuFrozenGoldenFinger;
   stamina: number;
   dominance: number;
+  currency?: string;
+  personalAssets?: string[];
 }
 
 export interface MvuFrozenShelterTechItem {
@@ -3634,8 +3646,10 @@ export interface MvuApocalypseMeta {
   abilities?: MvuApocalypseAbilityItem[];
   /** Không gian trữ vật (nếu đã thức tỉnh) */
   spaceStorage?: MvuApocalypseSpaceStorage;
-  /** Kho Tinh Hạch (Crystal Core) */
+  /** Kho Tinh Hạch (Crystal Core) & tiền tệ trao đổi mạt thế */
   crystalCores?: MvuApocalypseCrystalCores;
+  /** Tài sản cá nhân sở hữu (xe bọc thép, căn hộ gia cố, kho riêng, trang bị...) */
+  personalAssets?: string[];
   /** Tình trạng Căn cứ & 4 hạng mục nâng cấp cốt lõi */
   base?: MvuApocalypseBase;
   /** Phương tiện / Xe Bọc Thép */
@@ -3797,9 +3811,43 @@ export interface MvuDouluoMeta {
   goldSoulCoins?: string;
   /** Điểm công hiến (Sử Lai Khắc / Đường Môn / Truyền Linh Tháp / Liên Bang...) */
   contributionPoints?: string;
+  /** Tài sản & Sản nghiệp sở hữu (Phủ đệ, cổ phần Thương hội, kho tiên thảo/khoáng mạch...) */
+  assets?: string[];
   /** Danh vọng Thế lực */
   factions?: MvuDouluoFactionStanding[];
   /** Tin tức / cục diện Đấu La mới nhất */
+  headline?: string;
+}
+
+export interface MvuModernLifeMeta {
+  /** Ngày tháng / nhịp sinh hoạt hiện tại */
+  storyDate?: string;
+  /** Tiền mặt / Số dư tài khoản ngân hàng (VNĐ / USD / JPY / EUR...) */
+  cashLabel?: string;
+  /** Thu nhập định kỳ / Lương / Học bổng */
+  monthlyIncomeLabel?: string;
+  /** Khoản vay / Nợ cần trả (nếu có) */
+  debtLabel?: string;
+  /** Nghề nghiệp / Trường lớp / Chức vụ hiện tại */
+  occupationOrSchool?: string;
+  /** Tài sản sở hữu (nhà cửa, xe cộ, thiết bị, cổ phần, tiết kiệm...) */
+  assets?: string[];
+  /** Sự kiện / tin nổi bật trong ngày */
+  headline?: string;
+}
+
+export interface MvuFantasyMeta {
+  /** Lịch thế giới / Thời điểm hiện tại */
+  storyDate?: string;
+  /** Tiền tệ thế giới kỳ ảo (Đồng Vàng, Đồng Bạc, Đá Ma Thuật, Điểm Công Huân...) */
+  currencyLabel?: string;
+  /** Cấp bậc / Chức nghiệp / Hạng Mạo Hiểm Giả */
+  rankOrClass?: string;
+  /** Hệ thống ma pháp / nguyên tố / ban phước */
+  magicSystem?: string;
+  /** Tài sản sở hữu (trang viên, tháp ma pháp, tọa kỵ, cửa hiệu, thánh vật...) */
+  assets?: string[];
+  /** Tin tức vương quốc / biến động thế giới */
   headline?: string;
 }
 
@@ -3844,6 +3892,10 @@ export interface MvuSnapshot {
   football?: MvuFootballMeta;
   /** Dữ liệu mở rộng dành riêng cho Tác Giả Văn Học Mạng — Theo Đuổi Ước Mơ Tại Khởi Điểm 1.3 MVU */
   webnovel?: MvuWebnovelMeta;
+  /** Dữ liệu mở rộng cho Đời thường / Đô thị hiện đại (slice_of_life / urban) */
+  modernLife?: MvuModernLifeMeta;
+  /** Dữ liệu mở rộng cho Thế giới Kỳ ảo / Giả tưởng (fantasy) */
+  fantasy?: MvuFantasyMeta;
   /** Ảnh chân dung hồ sơ nhân vật chính (DataURL đã nén gọn ~320x380px, URL trực tiếp, hoặc mã ảnh phiên chơi) */
   portraitImage?: string;
   /** Internal tombstones of normalized keys manually deleted by the player so history merge never resurrects them. */
@@ -4087,6 +4139,7 @@ export interface MvuCyberpunkMeta {
     contacts: CyberpunkContactItem[];
   };
   gear: Record<string, string>;
+  assets?: Record<string, string>;
   lastPatchAnalysis?: string;
 }
 

@@ -515,6 +515,23 @@ export function sanitizeMvuDouluoMeta(
     ['contributionPoints', 'diemCongHien', 'contribution'],
     64,
   );
+  const rawAssets =
+    rawDouluo.assets ??
+    rawDouluo.taiSan ??
+    rawDouluo.estates ??
+    rawDouluo.properties;
+  const assets: string[] = Array.isArray(rawAssets)
+    ? rawAssets
+        .map((x) => (typeof x === 'string' ? x.trim().slice(0, 90) : ''))
+        .filter(Boolean)
+        .slice(0, 12)
+    : typeof rawAssets === 'string'
+      ? rawAssets
+          .split(/[\n,;•|]+/)
+          .map((x) => x.trim().slice(0, 90))
+          .filter(Boolean)
+          .slice(0, 12)
+      : [];
 
   const rawFactions = Array.isArray(rawDouluo.factions)
     ? rawDouluo.factions
@@ -562,6 +579,7 @@ export function sanitizeMvuDouluoMeta(
         contributionPoints ||
         headline,
     ) ||
+    assets.length > 0 ||
     rawDouluo.soulPowerRank !== undefined ||
     rawDouluo.rank !== undefined ||
     rawDouluo.honLuc !== undefined ||
@@ -598,6 +616,7 @@ export function sanitizeMvuDouluoMeta(
     ...(godhood ? { godhood } : {}),
     ...(goldSoulCoins ? { goldSoulCoins } : {}),
     ...(contributionPoints ? { contributionPoints } : {}),
+    ...(assets.length > 0 ? { assets } : {}),
     ...(factions.length > 0 ? { factions } : {}),
     ...(headline ? { headline } : {}),
   };
@@ -781,6 +800,9 @@ export function mergeMvuDouluoMeta(
     ...(mergedGodhood ? { godhood: mergedGodhood } : {}),
     goldSoulCoins: incoming.goldSoulCoins || prev.goldSoulCoins,
     contributionPoints: incoming.contributionPoints || prev.contributionPoints,
+    ...(mergeStrings(prev.assets, incoming.assets, 12)
+      ? { assets: mergeStrings(prev.assets, incoming.assets, 12) }
+      : {}),
     ...(mergedFactions ? { factions: mergedFactions } : {}),
     headline: incoming.headline || prev.headline,
   };

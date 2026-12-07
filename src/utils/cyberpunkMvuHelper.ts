@@ -39,6 +39,8 @@ const CYBERPUNK_PATH_ROOTS = new Set<string>([
   'Phe phái',
   'Trang bị',
   'Kho đồ',
+  'Tài sản',
+  'Bất động sản',
 ]);
 
 const FIVE_MEGACORPS = [
@@ -201,6 +203,14 @@ export function createDefaultCyberpunkMeta(
       ],
     },
     gear: { ...origin.startingGear },
+    assets: {
+      'Nơi ở':
+        p.districtTier === 'Tầng Mây'
+          ? 'Penthouse Tầng Mây · Quyền thuê Cao cấp'
+          : p.districtTier === 'Tầng Cống Ngầm'
+            ? 'Khoang ngủ Hẻm 9 · Tầng Cống Ngầm'
+            : 'Căn hộ Studio Khu 4 · Tầng Phố Neon',
+    },
   };
 }
 
@@ -521,6 +531,10 @@ export function sanitizeMvuCyberpunkMeta(raw: unknown): MvuCyberpunkMeta {
       r.gear || r['Trang bị']
         ? sanitizeStrRecord(r.gear ?? r['Trang bị'])
         : def.gear,
+    assets:
+      r.assets || r['Tài sản'] || r['Bất động sản']
+        ? sanitizeStrRecord(r.assets ?? r['Tài sản'] ?? r['Bất động sản'])
+        : def.assets,
     ...(typeof r.lastPatchAnalysis === 'string' && r.lastPatchAnalysis.trim()
       ? { lastPatchAnalysis: cleanStr(r.lastPatchAnalysis, 400) }
       : {}),
@@ -570,6 +584,10 @@ export function mergeMvuCyberpunkMeta(
     },
     gear:
       Object.keys(incoming.gear || {}).length > 0 ? incoming.gear : prev.gear,
+    assets:
+      Object.keys(incoming.assets || {}).length > 0
+        ? incoming.assets
+        : prev.assets,
   });
 }
 
@@ -660,6 +678,7 @@ function metaToPatchTree(meta: MvuCyberpunkMeta): Record<string, unknown> {
       'Sổ Liên Lạc': contacts,
     },
     'Trang bị': { ...meta.gear },
+    'Tài sản': { ...(meta.assets || {}) },
   };
 }
 
@@ -681,6 +700,7 @@ function normalizePathSegments(path: string): string[] {
     'Hợp đồng': 'Hợp Đồng & Nhiệm Vụ',
     'Phe phái': 'Quan Hệ & Phe Phái',
     'Kho đồ': 'Trang bị',
+    'Bất động sản': 'Tài sản',
   };
   if (rootMap[segs[0]]) {
     segs[0] = rootMap[segs[0]];
@@ -960,9 +980,9 @@ export function buildCyberpunkMvuPromptDirective(options: {
     '[HỆ THỐNG MVU CHUYÊN BIỆT — THIẾT BỊ ĐẦU CUỐI NEURAL-LINK (CYBERPUNK 2099)]',
     'Sau khi kết thúc phần chính văn Sci-Fi Noir, BẮT BUỘC xuất đúng 1 khối `<UpdateVariable>` chứa `<Analysis>` và `<JSONPatch>` theo chuẩn JSON Patch 5 phép toán (`replace`, `delta`, `insert`, `add`, `remove`) để đồng bộ mọi biến động thực tế của lượt này:',
     '- `delta`: cộng/trừ số nguyên (VD: `Credits`, `Uy tín Đường phố`, `Nhân Tính`, `Sinh lực`, `Nhiệt thần kinh`, `Danh vọng` Tập Đoàn / Băng Đảng).',
-    '- `replace`: cập nhật chuỗi hoặc thay thiết bị trong 4 khe Cyberware (`Thị giác`, `Thần kinh`, `Vũ khí`, `Hệ điều hành Deck`), thời gian, tầng đô thị, địa điểm, thời tiết, trạng thái hợp đồng.',
-    '- `add` / `insert`: thêm hợp đồng Fixer mới, liên lạc NPC mới, hoặc trang bị/chip dữ liệu mới.',
-    '- `remove`: xóa vật phẩm đã dùng hết (VD: ống Immunoblocker đã tiêm) hoặc hợp đồng đã kết thúc.',
+    '- `replace`: cập nhật chuỗi hoặc thay thiết bị trong 4 khe Cyberware (`Thị giác`, `Thần kinh`, `Vũ khí`, `Hệ điều hành Deck`), thời gian, tầng đô thị, địa điểm, thời tiết, trạng thái hợp đồng, `/Tài sản/<Tên tài sản>`.',
+    '- `add` / `insert`: thêm hợp đồng Fixer mới, liên lạc NPC mới, trang bị/chip dữ liệu mới, hoặc tài sản sở hữu mới vào `/Tài sản/<Tên tài sản>` (căn hộ, xe bay AV, mô tô, safehouse, ví lạnh, cổ phần).',
+    '- `remove`: xóa vật phẩm đã dùng hết (VD: ống Immunoblocker đã tiêm), tài sản đã bán/mất, hoặc hợp đồng đã kết thúc.',
     '',
     'CẢNH BÁO NGƯỠNG LOẠN THẦN CYBER: Nếu `/Nhân vật chính/Nhân Tính` tụt xuống dưới 30%, BẮT BUỘC mô tả triệu chứng ảo giác/mất kiểm soát trong chính văn và cập nhật `/Nhân vật chính/Trạng thái` tương ứng.',
     '',

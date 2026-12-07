@@ -98,17 +98,17 @@ export function computeEsportsOverallRating(stats: MvuEsportsStats): number {
   return Math.round(values.reduce((acc, v) => acc + v, 0) / values.length);
 }
 
-function cleanStringList(raw: unknown, limit = 8): string[] {
+function cleanStringList(raw: unknown, limit = 8, itemMaxLen = 40): string[] {
   if (Array.isArray(raw)) {
     return raw
-      .map((x) => cleanStr(x, 40))
+      .map((x) => cleanStr(x, itemMaxLen))
       .filter(Boolean)
       .slice(0, limit);
   }
   if (typeof raw === 'string') {
     return raw
       .split(/[,/·•|]+/)
-      .map((s) => cleanStr(s, 40))
+      .map((s) => cleanStr(s, itemMaxLen))
       .filter(Boolean)
       .slice(0, limit);
   }
@@ -221,6 +221,14 @@ export function sanitizeMvuEsportsMeta(
       : undefined);
 
   const salaryLabel = cleanStr(raw.salaryLabel ?? raw.salary ?? raw.contract, 80) || undefined;
+  const cashLabel =
+    cleanStr(raw.cashLabel ?? raw.cashBalance ?? raw.cash ?? raw.balance ?? raw.money, 80) ||
+    undefined;
+  const assets = cleanStringList(
+    raw.assets ?? raw.properties ?? raw.holdings ?? raw.taiSan,
+    12,
+    80,
+  );
   const rankTier = cleanStr(raw.rankTier ?? raw.rank ?? raw.soloQueue, 70) || undefined;
 
   const rawStats =
@@ -369,7 +377,9 @@ export function sanitizeMvuEsportsMeta(
     Boolean(ign) ||
     Boolean(teamName) ||
     Boolean(headline) ||
+    Boolean(cashLabel) ||
     Boolean(activeMatch) ||
+    assets.length > 0 ||
     signatureChamps.length > 0 ||
     standings.length > 0 ||
     teammates.length > 0 ||
@@ -391,6 +401,8 @@ export function sanitizeMvuEsportsMeta(
     ...(mediaPressure !== undefined ? { mediaPressure } : {}),
     ...(mediaPressureLabel ? { mediaPressureLabel } : {}),
     ...(salaryLabel ? { salaryLabel } : {}),
+    ...(cashLabel ? { cashLabel } : {}),
+    ...(assets.length > 0 ? { assets } : {}),
     ...(rankTier ? { rankTier } : {}),
     stats,
     stage,
@@ -543,6 +555,21 @@ export function mergeMvuEsportsMeta(
       : {}),
     ...(inc.salaryLabel || prev.salaryLabel
       ? { salaryLabel: inc.salaryLabel || prev.salaryLabel }
+      : {}),
+    ...(inc.cashLabel || prev.cashLabel
+      ? { cashLabel: inc.cashLabel || prev.cashLabel }
+      : {}),
+    ...((inc.assets && inc.assets.length > 0) || (prev.assets && prev.assets.length > 0)
+      ? {
+          assets: Array.from(
+            new Map(
+              [...(prev.assets || []), ...(inc.assets || [])].map((item) => [
+                normalizeKey(item),
+                item,
+              ]),
+            ).values(),
+          ).slice(0, 12),
+        }
       : {}),
     ...(inc.rankTier || prev.rankTier
       ? { rankTier: inc.rankTier || prev.rankTier }

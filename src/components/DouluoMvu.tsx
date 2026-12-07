@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Award,
   BookOpen,
+  Briefcase,
   Coins,
   Compass,
   Crown,
@@ -977,6 +978,35 @@ export function DouluoMvu({
                     Chưa ghi nhận Hồn Đạo Khí, Tiên Thảo, Ám Khí hay vật phẩm trong hành trang.
                   </p>
                 ) : null}
+              </div>
+
+              {/* Personal Assets & Estates */}
+              <div className="rounded-2xl border border-white/[0.08] bg-[#12192c]/90 p-3.5">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-200">
+                    <Briefcase className="h-3.5 w-3.5 text-amber-400" />
+                    Tài Sản &amp; Sản Nghiệp (Phủ Đệ · Thương Hội · Kho Báu)
+                  </h3>
+                  <span className="text-[11px] font-semibold tabular-nums text-amber-200">
+                    {(d?.assets || []).length} mục
+                  </span>
+                </div>
+                {d?.assets && d.assets.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {d.assets.map((asset, idx) => (
+                      <span
+                        key={`asset-${idx}-${asset}`}
+                        className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-100"
+                      >
+                        {asset}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    Chưa ghi nhận phủ đệ, cổ phần Thương Hội / Đường Môn, vườn Tiên Thảo hay khoáng mạch riêng.
+                  </p>
+                )}
               </div>
 
               {/* Factions & Relations */}

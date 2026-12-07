@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Briefcase,
   CheckCircle2,
+  Coins,
   Compass,
   Crown,
   Flame,
@@ -127,6 +129,9 @@ export const HunterJujutsuMvu: React.FC<HunterJujutsuMvuProps> = ({
   const missions = h.missions || [];
   const relics = h.relics || [];
   const squad = h.squad || [];
+  const hunterAssets = h.assets || [];
+  const hunterCash =
+    h.cashLabel?.trim() || snapshot?.vitals?.currency?.trim() || '';
   const objectives = snapshot?.objectives || [];
 
   const portraitSrc = snapshot?.portraitImage || mcAvatarData || '';
@@ -160,9 +165,9 @@ export const HunterJujutsuMvu: React.FC<HunterJujutsuMvuProps> = ({
     },
     {
       id: 'arsenal',
-      label: 'Ma Cụ & Đội',
+      label: 'Tài Sản & Đội',
       icon: Swords,
-      badge: relics.length + squad.length || undefined,
+      badge: relics.length + hunterAssets.length + squad.length || undefined,
     },
   ];
 
@@ -238,13 +243,15 @@ export const HunterJujutsuMvu: React.FC<HunterJujutsuMvuProps> = ({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              {h.creditsLabel && (
+              {(hunterCash || h.creditsLabel) && (
                 <div className="hidden sm:flex flex-col items-end rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1">
                   <span className="text-[9px] font-semibold uppercase tracking-wider text-amber-200/80">
-                    Cống hiến / Quỹ
+                    {hunterCash ? 'Tiền mặt · Quỹ' : 'Cống hiến / Quỹ'}
                   </span>
                   <span className="text-xs font-bold text-amber-300">
-                    {h.creditsLabel}
+                    {hunterCash && h.creditsLabel
+                      ? `${hunterCash} · ${h.creditsLabel}`
+                      : hunterCash || h.creditsLabel}
                   </span>
                 </div>
               )}
@@ -646,9 +653,56 @@ export const HunterJujutsuMvu: React.FC<HunterJujutsuMvuProps> = ({
             </div>
           )}
 
-          {/* TAB 3: KHO MA CỤ & TỔ ĐỘI */}
+          {/* TAB 3: TÀI SẢN, KHO MA CỤ & TỔ ĐỘI */}
           {activeTab === 'arsenal' && (
             <div className="space-y-3.5">
+              {/* Finance & Assets */}
+              <div className="rounded-xl border border-white/10 bg-[#121024] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-200">
+                    <Briefcase className="h-4 w-4 text-amber-400" />
+                    Tài Chính &amp; Tài Sản Sở Hữu
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2">
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200/80">
+                      <Coins className="h-3 w-3 text-amber-400" />
+                      Tiền mặt dân sự
+                    </div>
+                    <div className="mt-0.5 text-xs font-bold tabular-nums text-amber-200">
+                      {hunterCash || 'Chưa ghi nhận'}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-3 py-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-200/80">
+                      Điểm Hiệp Hội / Cống hiến
+                    </div>
+                    <div className="mt-0.5 text-xs font-bold tabular-nums text-cyan-200">
+                      {h.creditsLabel || 'Chưa ghi nhận'}
+                    </div>
+                  </div>
+                </div>
+
+                {hunterAssets.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    Chưa ghi nhận bất động sản, safehouse, phương tiện hay kho ma thạch sở hữu.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {hunterAssets.map((asset, idx) => (
+                      <span
+                        key={`${asset}-${idx}`}
+                        className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-100"
+                      >
+                        {asset}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Relics / Cursed Tools */}
               <div className="rounded-xl border border-white/10 bg-[#121024] p-3.5">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-200">

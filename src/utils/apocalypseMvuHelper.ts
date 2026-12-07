@@ -329,6 +329,21 @@ export function createDefaultFrozenGlobalState(
       },
       stamina: 98,
       dominance: 0,
+      currency: '0 Tinh Hạch · 0 Vàng',
+      personalAssets:
+        profile?.familyTier === 'top'
+          ? [
+              'Biệt thự / Căn cứ tư nhân kiên cố',
+              'Xe địa hình bọc thép',
+              'Quỹ dự trữ kim loại quý',
+            ]
+          : profile?.familyTier === 'wealthy'
+            ? ['Căn hộ cao cấp / Biệt thự gia đình', 'Xe SUV 2 cầu']
+            : profile?.familyTier === 'middle'
+              ? ['Căn hộ chung cư', 'Phương tiện di chuyển phổ thông']
+              : profile?.familyTier === 'bottom'
+                ? ['Phòng trọ / Nơi trú tạm']
+                : [],
     },
     shelters,
     supplies: createEmptySupplies(),
@@ -534,6 +549,10 @@ function frozenStateToCanonicalTree(state: MvuFrozenGlobalState): JsonTree {
         'Tinh Lực': state.player.stamina,
         'Sức Thống Trị': state.player.dominance,
       },
+      'Tài Sản Cá Nhân': {
+        'Tiền Tệ Trao Đổi': state.player.currency || '0 Tinh Hạch',
+        'Tài Sản Sở Hữu': [...(state.player.personalAssets || [])],
+      },
     },
     'Khu Tị Nạn': sheltersTree,
     'Vật Tư': {
@@ -691,6 +710,7 @@ function canonicalTreeToFrozenState(
   const pProf = (pRaw['Hồ Sơ'] || {}) as JsonTree;
   const pGF = (pRaw['Bàn Tay Vàng'] || {}) as JsonTree;
   const pStat = (pRaw['Trạng Thái'] || {}) as JsonTree;
+  const pAssets = (pRaw['Tài Sản Cá Nhân'] || {}) as JsonTree;
 
   const worldEventsObj: Record<string, string> = {};
   const rawWE = (wRaw['Sự Kiện Thế Giới'] || {}) as JsonTree;
@@ -908,6 +928,17 @@ function canonicalTreeToFrozenState(
       },
       stamina: clampNum(pStat['Tinh Lực'], 0, 100, prev.player.stamina),
       dominance: clampNum(pStat['Sức Thống Trị'], 0, 100, prev.player.dominance),
+      currency:
+        cleanStr(
+          pAssets['Tiền Tệ Trao Đổi'] ?? pAssets['Tiền Tệ'],
+          140,
+        ) ||
+        prev.player.currency ||
+        '0 Tinh Hạch',
+      personalAssets:
+        'Tài Sản Sở Hữu' in pAssets
+          ? toStringList(pAssets['Tài Sản Sở Hữu'], 25, 160)
+          : prev.player.personalAssets || [],
     },
     shelters: sheltersOut,
     supplies: suppliesOut,
@@ -1256,6 +1287,15 @@ export function syncApocalypseSnapshotFromFrozenState(
 
   const prevApoc = previousMvu?.apocalypse;
 
+  const currencyDisplay =
+    frozen.player.currency?.trim() ||
+    prevApoc?.crystalCores?.summary ||
+    '0 Tinh Hạch · Vật tư trao đổi';
+  const personalAssetsList =
+    frozen.player.personalAssets && frozen.player.personalAssets.length > 0
+      ? frozen.player.personalAssets
+      : prevApoc?.personalAssets;
+
   const apocalypseMeta: MvuApocalypseMeta = {
     ...(prevApoc || {}),
     subMode: prevApoc?.subMode || 'hybrid_base',
@@ -1265,6 +1305,9 @@ export function syncApocalypseSnapshotFromFrozenState(
         ? (`Cấp ${Math.max(1, Math.min(7, gf.level))}` as MvuApocalypseEvolutionTier)
         : 'Người thường',
     evolutionNote: `${gfSummary} · EXP ${gf.exp}/${gf.nextLevelExp}`,
+    ...(personalAssetsList && personalAssetsList.length > 0
+      ? { personalAssets: personalAssetsList }
+      : {}),
     storyDate: `${frozen.world.timeText} · ${frozen.world.disasterStage} (${frozen.world.disasterCountdown})`,
     headline:
       frozen.world.latestNews ||
@@ -1294,7 +1337,7 @@ export function syncApocalypseSnapshotFromFrozenState(
       hp: { current: frozen.player.stamina, max: 100 },
       qi: { current: frozen.player.dominance, max: 100 },
       condition: `${frozen.world.temperature} · Tuyết ${frozen.world.snowDepthMeters}m · ${frozen.world.disasterStage}`,
-      currency: gfSummary,
+      currency: currencyDisplay,
     },
     techniques: previousMvu?.techniques || [],
     inventory: previousMvu?.inventory || [],
@@ -1343,7 +1386,7 @@ export function buildApocalypseV3PromptDirective(options: {
     '   - CẤM dùng `set`/`update`/`assign`/`delete`/`merge` và CẤM dùng dấu `.` thay cho `/`. Đường dẫn phân tách từng tầng bằng `/`.',
     '3. ĐỐI CHIẾU ĐẦY ĐỦ 7 NHÓM BIẾN SỐ MỖI LƯỢT (không bỏ sót biến có thay đổi trong chính văn):',
     '   - `/Thế Giới`: `Thời Gian`, `Địa Điểm`, `Thời Tiết`, `Nhiệt Độ`, `Nhiệt Độ Cảm Nhận`, `Giai Đoạn Thảm Họa`, `Bùng Phát Thảm Họa`, `Độ Dày Lớp Tuyết`, `Số Trận Bão Tuyết`, `Tin Tức Mới Nhất`, `Danh Sách Tin Tức/-`, `Sự Kiện Thế Giới/<tên>`.',
-    '   - `/Người Chơi`: `Hồ Sơ` (`Họ Tên`, `Giới Tính`, `Tuổi`, `Nghề Nghiệp`, `Chiều Cao`, `Cân Nặng`, `Bối Cảnh`, `Gia Cảnh`), `Bàn Tay Vàng` (`Tên Gọi`, `Cấp Độ`, `Kinh Nghiệm`, `Kinh Nghiệm Cấp Tiếp Theo`, `Chi Tiết`), `Trạng Thái` (`Tinh Lực` 0–100, `Sức Thống Trị` 0–100).',
+    '   - `/Người Chơi`: `Hồ Sơ` (`Họ Tên`, `Giới Tính`, `Tuổi`, `Nghề Nghiệp`, `Chiều Cao`, `Cân Nặng`, `Bối Cảnh`, `Gia Cảnh`), `Bàn Tay Vàng` (`Tên Gọi`, `Cấp Độ`, `Kinh Nghiệm`, `Kinh Nghiệm Cấp Tiếp Theo`, `Chi Tiết`), `Trạng Thái` (`Tinh Lực` 0–100, `Sức Thống Trị` 0–100), `Tài Sản Cá Nhân` (`Tiền Tệ Trao Đổi`: Tinh Hạch/Vàng/Điểm cống hiến/Thuốc lá..., `Tài Sản Sở Hữu`: danh sách nhà ở/xe bọc thép/vũ khí riêng/kho bí mật).',
     '   - `/Khu Tị Nạn/<Tên Khu>`: `Vị Trí`, `Cấp Độ`, `Trực Thuộc`, `Đã Thành Lập`, `Nhiệt Độ Bên Trong`, `Cấp Độ An Toàn`, `Phòng Thủ`, `Sức Chứa`, `Dân Số`, `Công Nghệ` (5 mục: `Hệ Thống Sưởi Ấm`, `Trồng Trọt Nhà Kính`, `Hệ Thống Lọc Nước`, `Dây Chuyền Sản Xuất`, `Trạm Y Tế`), `Quy Tắc`, và BẮT BUỘC đồng bộ đủ 18 khóa cố định trong `Thống Kê Thần Dân` (`Nghề Nghiệp`, `Giới Tính`, `Tuổi/Nam Giới`, `Tuổi/Nữ Giới`, `Trạng Thái Nữ Giới`, `Tù Nhân`, `Thống Kê Đặc Biệt`) mỗi khi chiêu mộ/thêm/bớt người.',
     '   - `/Vật Tư/Trong Khu Tị Nạn/<1 trong 8 nhóm>/<Tên Vật Phẩm>`: 8 nhóm bắt buộc đúng tên (`Thức Ăn Và Nước`, `Thuốc Y Tế`, `Nhiên Liệu Năng Lượng`, `Vật Liệu Xây Dựng`, `Vũ Khí Đạn Dược`, `Công Cụ Linh Kiện`, `Giáp Và Quần Áo`, `Tạp Vật Khác`), giá trị `{"count": <số>, "unit": "<đơn vị>", "note": "<ghi chú ngắn>"}`. Ngoài ra có `Kho Chứa Bên Ngoài` và `Có Thể Thu Thập Bên Ngoài`.',
     '   - `/Thế Lực/<Tên Thế Lực>`, `/Nhân Vật/<Tên Nhân Vật>`, `/Hậu Cung/<Tên>` (giữ đúng khóa trạng thái `Còn Trinh`, `Mang Thai`, `Kỳ Phát Tình`, `Kỳ Kinh Nguyệt`, `Độ Hảo Cảm`, `Độ Trung Thành`).',
@@ -1379,6 +1422,10 @@ function sanitizeFrozenGlobalState(raw: unknown): MvuFrozenGlobalState | undefin
       },
       stamina: clampNum(typed.player?.stamina, 0, 100, base.player.stamina),
       dominance: clampNum(typed.player?.dominance, 0, 100, base.player.dominance),
+      currency: cleanStr(typed.player?.currency, 140) || base.player.currency,
+      personalAssets: Array.isArray(typed.player?.personalAssets)
+        ? typed.player.personalAssets.map((x) => cleanStr(x, 160)).filter(Boolean)
+        : base.player.personalAssets,
     },
     shelters: typed.shelters || {},
     supplies: typed.supplies || createEmptySupplies(),
@@ -1619,6 +1666,7 @@ export function sanitizeMvuApocalypseMeta(
   const abilities = sanitizeAbilities(o.abilities);
   const spaceStorage = sanitizeSpaceStorage(o.spaceStorage);
   const crystalCores = sanitizeCrystalCores(o.crystalCores);
+  const personalAssets = toStringList(o.personalAssets ?? o.assets, 15, 140);
   const base = sanitizeBase(o.base);
   const vehicle = sanitizeVehicle(o.vehicle);
   const supplies = sanitizeSupplies(o.supplies);
@@ -1631,6 +1679,8 @@ export function sanitizeMvuApocalypseMeta(
   if (
     !frozenGlobal &&
     !abilities &&
+    !crystalCores &&
+    personalAssets.length === 0 &&
     !base &&
     !vehicle &&
     !supplies &&
@@ -1652,6 +1702,7 @@ export function sanitizeMvuApocalypseMeta(
     ...(abilities ? { abilities } : {}),
     ...(spaceStorage ? { spaceStorage } : {}),
     ...(crystalCores ? { crystalCores } : {}),
+    ...(personalAssets.length > 0 ? { personalAssets } : {}),
     ...(base ? { base } : {}),
     ...(vehicle ? { vehicle } : {}),
     ...(supplies ? { supplies } : {}),
@@ -1683,6 +1734,10 @@ export function mergeMvuApocalypseMeta(
         : prev.abilities,
     spaceStorage: incoming.spaceStorage || prev.spaceStorage,
     crystalCores: incoming.crystalCores || prev.crystalCores,
+    personalAssets:
+      incoming.personalAssets && incoming.personalAssets.length > 0
+        ? incoming.personalAssets
+        : prev.personalAssets,
     base: incoming.base ? { ...(prev.base || {}), ...incoming.base } : prev.base,
     vehicle: incoming.vehicle
       ? { ...(prev.vehicle || {}), ...incoming.vehicle }

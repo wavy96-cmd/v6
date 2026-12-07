@@ -6,6 +6,8 @@ import {
   Archive,
   Award,
   Backpack,
+  Briefcase,
+  Building2,
   Camera,
   CheckCircle2,
   ChevronDown,
@@ -333,6 +335,66 @@ function getGenreTheme(flavor: MvuGenreFlavor): MvuGenreTheme {
       currencyLabel: 'Berry',
       reputationLabel: 'Truy Nã · Danh Tiếng',
       themeTagline: 'Hải Đồ · Lệnh Truy Nã',
+    };
+  }
+  if (flavor === 'modern_life') {
+    return {
+      modalShell:
+        'bg-[#0c121e] border-sky-400/30 shadow-[0_20px_60px_rgba(0,0,0,0.75)]',
+      headerBg:
+        'bg-gradient-to-r from-[#0a101b] via-[#111c2e] to-[#12182b] border-sky-400/18',
+      tabBarBg: 'bg-[#090f19] border-sky-400/15',
+      footerBg: 'bg-[#090f19] border-sky-400/15',
+      cardSurface: 'border-sky-300/[0.12] bg-[#121c2e]/88',
+      drawerSurface: 'bg-[#0b1322]/92 border-sky-300/[0.08]',
+      noticeCard:
+        'border-sky-400/24 bg-gradient-to-br from-sky-500/[0.07] via-[#121c2e]/92 to-indigo-500/[0.06]',
+      accentText: 'text-sky-300',
+      secondaryAccentText: 'text-emerald-300',
+      accentBorder: 'border-sky-400/35',
+      accentSoftBg:
+        'bg-gradient-to-br from-sky-500/20 to-indigo-500/18 text-sky-100 ring-sky-300/40',
+      accentBarBg: 'bg-gradient-to-r from-sky-400 to-emerald-400',
+      primaryActionBtn:
+        'bg-sky-500/20 text-sky-100 ring-1 ring-inset ring-sky-400/42 hover:bg-sky-500/30',
+      qiBarGradient: 'from-sky-500 via-cyan-400 to-emerald-300',
+      layerBarGradient: 'from-sky-500 via-indigo-400 to-cyan-300',
+      fragmentBarGradient: 'from-emerald-500 via-teal-400 to-sky-300',
+      qiLabel: 'Thể Lực / Tinh Thần',
+      hpLabel: 'Sức Khỏe',
+      currencyLabel: 'Tiền Mặt / Số Dư',
+      reputationLabel: 'Danh Tiếng · Uy Tín',
+      themeTagline: 'Đô Thị · Đời Thường',
+    };
+  }
+  if (flavor === 'western_fantasy') {
+    return {
+      modalShell:
+        'bg-[#110d1b] border-violet-400/35 shadow-[0_20px_60px_rgba(0,0,0,0.78)]',
+      headerBg:
+        'bg-gradient-to-r from-[#0e0a18] via-[#191229] to-[#211524] border-violet-400/20',
+      tabBarBg: 'bg-[#0c0915] border-violet-400/16',
+      footerBg: 'bg-[#0c0915] border-violet-400/16',
+      cardSurface: 'border-violet-300/[0.13] bg-[#181228]/90',
+      drawerSurface: 'bg-[#0f0b1a]/92 border-violet-300/[0.09]',
+      noticeCard:
+        'border-amber-400/26 bg-gradient-to-br from-violet-500/[0.08] via-[#191229]/92 to-amber-500/[0.07]',
+      accentText: 'text-violet-300',
+      secondaryAccentText: 'text-amber-300',
+      accentBorder: 'border-violet-400/38',
+      accentSoftBg:
+        'bg-gradient-to-br from-violet-500/24 to-amber-500/18 text-violet-100 ring-violet-300/42',
+      accentBarBg: 'bg-gradient-to-r from-violet-400 via-fuchsia-400 to-amber-400',
+      primaryActionBtn:
+        'bg-violet-500/22 text-violet-100 ring-1 ring-inset ring-violet-400/44 hover:bg-violet-500/32',
+      qiBarGradient: 'from-violet-600 via-fuchsia-400 to-cyan-300',
+      layerBarGradient: 'from-violet-500 via-purple-400 to-amber-300',
+      fragmentBarGradient: 'from-amber-500 via-yellow-400 to-violet-400',
+      qiLabel: 'Ma Lực (Mana)',
+      hpLabel: 'Sinh Mệnh',
+      currencyLabel: 'Tiền Vàng · Ma Tinh',
+      reputationLabel: 'Danh Vọng · Công Huân',
+      themeTagline: 'Kỳ Ảo · Huyền Bí',
     };
   }
   return {
@@ -1102,30 +1164,25 @@ export function MvuPanelModal({
     }
   }, [showRumorsTab, showLeaderboardTab, showMapTab, activeTab]);
 
-  // Auto-reconcile Jianghu Internal Art realm & deduplicate fragment/manual bundles when MVU opens (Wuxia/Xianxia only)
+  // Auto-reconcile Jianghu Internal Art realm & deduplicate fragment/manual bundles when MVU opens (Wuxia/Xianxia/OnePiece only)
   useEffect(() => {
     if (
       !open ||
       !snapshot ||
       !onUpdateSnapshot ||
-      isOnePiece ||
-      flavor === 'showbiz' ||
-      flavor === 'pokemon' ||
-      flavor === 'hong_kong' ||
-      flavor === 'esports' ||
-      flavor === 'football' ||
-      flavor === 'hunter_jujutsu' ||
-      flavor === 'court_intrigue'
+      (flavor !== 'wuxia' && flavor !== 'xianxia' && flavor !== 'one_piece')
     ) {
       return;
     }
     let working = snapshot;
     let changed = false;
 
-    const realmSynced = reconcileMvuSnapshotJianghuRealm(working);
-    if (realmSynced.changed && realmSynced.snapshot) {
-      working = realmSynced.snapshot;
-      changed = true;
+    if (flavor === 'wuxia' || flavor === 'xianxia') {
+      const realmSynced = reconcileMvuSnapshotJianghuRealm(working);
+      if (realmSynced.changed && realmSynced.snapshot) {
+        working = realmSynced.snapshot;
+        changed = true;
+      }
     }
 
     if (flavor === 'wuxia' || activeTab === 'inventory') {
@@ -1147,7 +1204,7 @@ export function MvuPanelModal({
     if (changed) {
       onUpdateSnapshot(working);
     }
-  }, [open, activeTab, snapshot, onUpdateSnapshot, isOnePiece, flavor]);
+  }, [open, activeTab, snapshot, onUpdateSnapshot, flavor]);
 
   const accentText = theme.accentText;
   const accentSoftBg = theme.accentSoftBg;
@@ -1157,28 +1214,42 @@ export function MvuPanelModal({
   const HeaderIcon = isOnePiece ? Anchor : ScrollText;
 
   const tabs = useMemo(() => {
+    const isModernLife = flavor === 'modern_life';
+    const isWesternFantasy = flavor === 'western_fantasy';
     const base = [
       {
         id: 'destiny' as MvuTabId,
-        label: 'Mệnh Cách',
+        label: isModernLife
+          ? 'Hồ Sơ'
+          : isWesternFantasy
+            ? 'Nhân Vật'
+            : 'Mệnh Cách',
         icon: UserRound,
         count: null as number | null,
       },
       {
         id: 'techniques' as MvuTabId,
-        label: 'Công Pháp',
+        label: isModernLife
+          ? 'Kỹ Năng'
+          : isWesternFantasy
+            ? 'Ma Pháp & Kỹ Năng'
+            : 'Công Pháp',
         icon: Swords,
         count: techniques.length,
       },
       {
         id: 'inventory' as MvuTabId,
-        label: 'Hành Trang',
+        label: isModernLife
+          ? 'Tài Sản & Đồ'
+          : isWesternFantasy
+            ? 'Tài Sản & Trang Bị'
+            : 'Hành Trang',
         icon: Backpack,
         count: inventory.length + equippedCount,
       },
       {
         id: 'relations' as MvuTabId,
-        label: 'Nhân Mạch',
+        label: isModernLife || isWesternFantasy ? 'Quan Hệ' : 'Nhân Mạch',
         icon: Users,
         count: livingRelations.length,
       },
@@ -1209,6 +1280,7 @@ export function MvuPanelModal({
     }
     return base;
   }, [
+    flavor,
     techniques.length,
     inventory.length,
     equippedCount,
@@ -1241,7 +1313,11 @@ export function MvuPanelModal({
       ? 'Vô Môn Phái'
       : flavor === 'one_piece'
         ? 'Hải Tặc Độc Hành'
-        : 'Tán Tu';
+        : flavor === 'modern_life'
+          ? 'Tự do · Đời thường'
+          : flavor === 'western_fantasy'
+            ? 'Mạo hiểm giả tự do'
+            : 'Tán Tu';
   const factionDisplay = factionEmpty ? factionDefault : rawFaction;
   const factionAlignment = resolveMvuFactionAlignment(
     factionDisplay,
@@ -1502,9 +1578,18 @@ export function MvuPanelModal({
 
   // Fallback currency inference for legacy saves that stored currency inside inventory
   const inferredCurrency = (() => {
+    if (flavor === 'modern_life' && snapshot?.modernLife?.cashLabel?.trim()) {
+      return snapshot.modernLife.cashLabel.trim();
+    }
+    if (
+      flavor === 'western_fantasy' &&
+      snapshot?.fantasy?.currencyLabel?.trim()
+    ) {
+      return snapshot.fantasy.currencyLabel.trim();
+    }
     if (vitals?.currency?.trim()) return vitals.currency.trim();
     const moneyItem = inventory.find((it) =>
-      /ngân\s*lượng|quan\s*ngân|toái\s*ngân|lạng\s*bạc|linh\s*thạch|berry/i.test(
+      /ngân\s*lượng|quan\s*ngân|toái\s*ngân|lạng\s*bạc|linh\s*thạch|berry|đồng\s*vàng|gold|vnđ|vnd|usd|\$|tiền\s*mặt/i.test(
         `${it.category || ''} ${it.name}`,
       ),
     );
@@ -1519,7 +1604,11 @@ export function MvuPanelModal({
         ? 'Chưa ghi nhận Berry'
         : flavor === 'wuxia'
           ? 'Chưa ghi nhận ngân lượng'
-          : 'Chưa ghi nhận tài chính';
+          : flavor === 'modern_life'
+            ? '0 VNĐ · Chưa ghi nhận số dư'
+            : flavor === 'western_fantasy'
+              ? '0 Đồng Vàng · Chưa ghi nhận'
+              : 'Chưa ghi nhận tài chính';
   })();
 
   const inferredReputation =
@@ -1531,7 +1620,11 @@ export function MvuPanelModal({
         ? 'Chưa có lệnh truy nã'
         : flavor === 'wuxia'
           ? 'Hiệp Nghĩa 0 · Ác Danh 0'
-          : 'Chưa ghi nhận danh vọng');
+          : flavor === 'modern_life'
+            ? 'Bình thường · Chưa nổi bật'
+            : flavor === 'western_fantasy'
+              ? 'Mạo hiểm giả vô danh'
+              : 'Chưa ghi nhận danh vọng');
 
   const hpStat = vitals?.hp || { current: 100, max: 100 };
   const qiStat = vitals?.qi || { current: 100, max: 100 };
@@ -1550,7 +1643,9 @@ export function MvuPanelModal({
         ? `Chính văn chưa ghi nhận chiêu thức Trái Ác Quỷ, Haki, kiếm thuật hay tuyệt kỹ chiến đấu nào của ${displayName}.`
         : flavor === 'xianxia'
           ? `Chính văn chưa ghi nhận tâm pháp, công pháp, thần thông hay chiêu thức nào của ${displayName}.`
-          : `Chính văn chưa ghi nhận kỹ năng hay chuyên môn nổi bật nào của ${displayName}.`;
+          : flavor === 'western_fantasy'
+            ? `Chính văn chưa ghi nhận ma pháp, chú ngữ, kiếm kỹ hay kỹ năng đặc biệt nào của ${displayName}.`
+            : `Chính văn chưa ghi nhận kỹ năng hay chuyên môn nổi bật nào của ${displayName}.`;
 
   const emptyInventoryText =
     flavor === 'wuxia'
@@ -1559,7 +1654,11 @@ export function MvuPanelModal({
         ? 'Hành trang hiện chưa ghi nhận Berry, vũ khí, Log Pose, Vivre Card hay vật phẩm hải trình nào.'
         : flavor === 'xianxia'
           ? 'Hành trang hiện chưa ghi nhận linh thạch, đan dược, pháp bảo, bí kíp hay vật phẩm nào.'
-          : 'Hiện chưa ghi nhận tài sản hay vật phẩm nào trong mạch truyện.';
+          : flavor === 'modern_life'
+            ? 'Hiện chưa ghi nhận vật dụng cá nhân, giấy tờ, thiết bị hay món đồ mang theo nào.'
+            : flavor === 'western_fantasy'
+              ? 'Túi đồ hiện chưa ghi nhận tiền vàng, ma thạch, dược thủy, trang bị hay thánh vật nào.'
+              : 'Hiện chưa ghi nhận tài sản hay vật phẩm nào trong mạch truyện.';
 
   const emptyRelationsText =
     flavor === 'one_piece'
@@ -2315,10 +2414,12 @@ export function MvuPanelModal({
                 </span>
               </div>
 
-              {/* 2. Danh hiệu (tách riêng + huy hiệu màu sắc nổi bật) */}
+              {/* 2. Danh hiệu / Chức danh */}
               <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <span className="shrink-0 text-xs text-slate-400">
-                  {flavor === 'xianxia' ? 'Đạo hiệu / Danh hiệu' : 'Danh hiệu'}
+                  {flavor === 'modern_life'
+                    ? 'Chức danh / Vai trò'
+                    : 'Danh hiệu / Tước vị'}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                   <span
@@ -2333,53 +2434,60 @@ export function MvuPanelModal({
                 </div>
               </div>
 
-              {/* 3. Cảnh giới / Thực lực */}
+              {/* 3. Nghề nghiệp / Cấp bậc */}
               <div className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <span className="shrink-0 text-xs text-slate-400">
-                  {flavor === 'xianxia'
-                    ? 'Cảnh giới tu luyện'
-                    : 'Cảnh giới thực lực'}
+                  {flavor === 'modern_life'
+                    ? 'Nghề nghiệp / Học vấn'
+                    : 'Cấp bậc / Nghề nghiệp'}
                 </span>
                 <span
                   className={`text-sm font-semibold sm:text-right ${accentText}`}
                 >
-                  {destiny?.realm?.trim() || 'Chưa xác định'}
+                  {flavor === 'modern_life'
+                    ? snapshot.modernLife?.occupationOrSchool?.trim() ||
+                      destiny?.realm?.trim() ||
+                      'Chưa xác định'
+                    : snapshot.fantasy?.rankOrClass?.trim() ||
+                      destiny?.realm?.trim() ||
+                      'Chưa xác định'}
                 </span>
               </div>
 
-              {/* 4. Thuộc tính Nội công / Linh căn */}
+              {/* 4. Năng khiếu / Hệ Ma Pháp */}
               <div className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <span className="shrink-0 text-xs text-slate-400">
-                  {flavor === 'xianxia'
-                    ? 'Linh căn / Tư chất'
-                    : 'Thuộc tính Nội công'}
+                  {flavor === 'modern_life'
+                    ? 'Năng khiếu / Thế mạnh'
+                    : 'Hệ Ma Pháp / Huyết mạch'}
                 </span>
                 <span className="text-sm text-slate-200 sm:text-right">
-                  {destiny?.aptitude?.trim() || 'Chưa ghi nhận'}
+                  {flavor === 'western_fantasy'
+                    ? snapshot.fantasy?.magicSystem?.trim() ||
+                      destiny?.aptitude?.trim() ||
+                      'Chưa ghi nhận'
+                    : destiny?.aptitude?.trim() || 'Chưa ghi nhận'}
                 </span>
               </div>
 
-              {/* 5. Kinh mạch & Trạng thái cơ thể */}
+              {/* 5. Thể trạng & Tinh thần / Ma lực */}
               <div className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <span className="shrink-0 text-xs text-slate-400">
-                  {flavor === 'xianxia'
-                    ? 'Đạo thể & Trạng thái thân thể'
-                    : 'Kinh mạch & Trạng thái cơ thể'}
+                  {flavor === 'modern_life'
+                    ? 'Thể trạng & Tinh thần'
+                    : 'Thể chất & Ma lực'}
                 </span>
                 <span className="text-sm text-slate-200 sm:text-right">
-                  {destiny?.bodyStatus?.trim() ||
-                    (flavor === 'xianxia'
-                      ? 'Đạo tâm ổn định'
-                      : 'Kinh mạch ổn định · Bình thường')}
+                  {destiny?.bodyStatus?.trim() || 'Ổn định · Bình thường'}
                 </span>
               </div>
 
-              {/* 6. Môn phái / Thế lực / Ẩn thế (DUY NHẤT 1 nơi + badge màu theo phe) */}
+              {/* 6. Cơ quan / Công hội */}
               <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <span className="shrink-0 text-xs text-slate-400">
-                  {flavor === 'xianxia'
-                    ? 'Tông môn / Thánh địa'
-                    : 'Môn phái / Thế lực / Ẩn thế'}
+                  {flavor === 'modern_life'
+                    ? 'Cơ quan / Trường học / Tổ chức'
+                    : 'Công hội / Vương quốc / Giáo hội'}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                   <span
@@ -2394,12 +2502,12 @@ export function MvuPanelModal({
                 </div>
               </div>
 
-              {/* 7. Bang hội (Độc lập hoàn toàn với Môn phái + thẻ màu hổ phách / vàng đồng) */}
+              {/* 7. Nhóm / Gia tộc */}
               <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <span className="shrink-0 text-xs text-slate-400">
-                  {flavor === 'xianxia'
-                    ? 'Liên minh / Thế lực riêng'
-                    : 'Bang hội'}
+                  {flavor === 'modern_life'
+                    ? 'Nhóm / Câu lạc bộ'
+                    : 'Đội mạo hiểm / Gia tộc'}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                   <span
@@ -2413,12 +2521,12 @@ export function MvuPanelModal({
                 </div>
               </div>
 
-              {/* 8. Danh vọng / Khí vận */}
+              {/* 8. Danh vọng / Uy tín */}
               <div className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <span className="shrink-0 text-xs text-slate-400">
-                  {flavor === 'xianxia'
-                    ? 'Khí vận / Danh vọng'
-                    : 'Danh vọng (Hiệp Nghĩa / Ác Danh)'}
+                  {flavor === 'modern_life'
+                    ? 'Uy tín & Quan hệ xã hội'
+                    : 'Danh vọng & Công huân'}
                 </span>
                 <span className="text-sm text-slate-200 sm:text-right">
                   {destiny?.fortune?.trim() || 'Bình thường'}
@@ -2435,6 +2543,77 @@ export function MvuPanelModal({
                 </span>
               </div>
               </div>
+
+              {/* Dedicated Finance & Owned Assets Card for modern_life & western_fantasy */}
+              {(flavor === 'modern_life' || flavor === 'western_fantasy') && (
+                <div className={`rounded-2xl border p-3.5 space-y-2.5 ${theme.cardSurface}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold tracking-wide text-slate-100">
+                      <Briefcase className={`h-3.5 w-3.5 shrink-0 ${accentText}`} />
+                      <span>
+                        {flavor === 'modern_life'
+                          ? 'Tài Chính & Tài Sản Sở Hữu'
+                          : 'Ngân Khố & Tài Sản Lãnh Địa'}
+                      </span>
+                    </div>
+                    <span className="text-xs font-bold tabular-nums text-amber-200">
+                      {inferredCurrency}
+                    </span>
+                  </div>
+
+                  {flavor === 'modern_life' &&
+                    (snapshot.modernLife?.monthlyIncomeLabel ||
+                      snapshot.modernLife?.debtLabel) && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {snapshot.modernLife?.monthlyIncomeLabel && (
+                          <div className="rounded-xl bg-black/25 px-3 py-2 text-xs">
+                            <span className="text-slate-400">Thu nhập tháng: </span>
+                            <span className="font-semibold text-emerald-200">
+                              {snapshot.modernLife.monthlyIncomeLabel}
+                            </span>
+                          </div>
+                        )}
+                        {snapshot.modernLife?.debtLabel && (
+                          <div className="rounded-xl bg-black/25 px-3 py-2 text-xs">
+                            <span className="text-slate-400">Khoản nợ / Chi phí: </span>
+                            <span className="font-semibold text-rose-200">
+                              {snapshot.modernLife.debtLabel}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                  {(() => {
+                    const ownedAssets =
+                      flavor === 'modern_life'
+                        ? snapshot.modernLife?.assets || []
+                        : snapshot.fantasy?.assets || [];
+                    if (ownedAssets.length === 0) {
+                      return (
+                        <p className="text-xs text-slate-400">
+                          {flavor === 'modern_life'
+                            ? 'Chưa ghi nhận bất động sản, xe cộ, thiết bị công việc hay cổ phần sở hữu.'
+                            : 'Chưa ghi nhận trang viên, tháp ma pháp, cửa hiệu, tàu bay hay khế ước lãnh địa.'}
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="flex flex-wrap gap-1.5">
+                        {ownedAssets.map((asset, idx) => (
+                          <span
+                            key={`mvu-asset-${idx}-${asset}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-black/25 px-2.5 py-1 text-xs font-medium text-slate-100"
+                          >
+                            <Building2 className={`h-3 w-3 shrink-0 ${accentText}`} />
+                            <span>{asset}</span>
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
 
               {/* Active Quests & Grudges (Mục Tiêu / Kỳ Ngộ Đang Dở) */}
               <div className={`overflow-hidden rounded-2xl border ${theme.noticeCard}`}>
@@ -2792,9 +2971,9 @@ export function MvuPanelModal({
                                         : 'Chưa mở');
                                   const moveKindLabel =
                                     mv.kind ||
-                                    (flavor === 'xianxia'
-                                      ? 'Pháp quyết'
-                                      : 'Thực chiêu');
+                                    (flavor === 'western_fantasy'
+                                      ? 'Pháp thuật'
+                                      : 'Kỹ năng');
                                   const moveDescription =
                                     mv.description?.trim() || '';
 
@@ -2947,6 +3126,53 @@ export function MvuPanelModal({
             )
           ) : activeTab === 'inventory' ? (
             <div className="space-y-4">
+              {/* Owned Assets & Balance block inside Inventory tab for modern_life & western_fantasy */}
+              {(flavor === 'modern_life' || flavor === 'western_fantasy') && (
+                <div className={`rounded-2xl border p-3.5 space-y-2.5 ${theme.cardSurface}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold tracking-wide text-slate-100">
+                      <Briefcase className={`h-3.5 w-3.5 shrink-0 ${accentText}`} />
+                      <span>
+                        {flavor === 'modern_life'
+                          ? 'Số Dư & Tài Sản Sở Hữu'
+                          : 'Ngân Khố & Tài Sản Lãnh Địa'}
+                      </span>
+                    </div>
+                    <span className="text-xs font-bold tabular-nums text-amber-200">
+                      {inferredCurrency}
+                    </span>
+                  </div>
+                  {(() => {
+                    const ownedAssets =
+                      flavor === 'modern_life'
+                        ? snapshot.modernLife?.assets || []
+                        : snapshot.fantasy?.assets || [];
+                    if (ownedAssets.length === 0) {
+                      return (
+                        <p className="text-xs text-slate-400">
+                          {flavor === 'modern_life'
+                            ? 'Chưa ghi nhận bất động sản, xe cộ, thiết bị công việc hay cổ phần sở hữu.'
+                            : 'Chưa ghi nhận trang viên, tháp ma pháp, cửa hiệu, tàu bay hay khế ước lãnh địa.'}
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="flex flex-wrap gap-1.5">
+                        {ownedAssets.map((asset, idx) => (
+                          <span
+                            key={`inv-asset-${idx}-${asset}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-black/25 px-2.5 py-1 text-xs font-medium text-slate-100"
+                          >
+                            <Building2 className={`h-3 w-3 shrink-0 ${accentText}`} />
+                            <span>{asset}</span>
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
               {/* Dedicated Section: Trang Bị & Phong Vật Chí (PVC) — 5 slots with quality glow */}
               <div
                 className={`overflow-hidden rounded-2xl border ${theme.cardSurface}`}
@@ -2955,7 +3181,11 @@ export function MvuPanelModal({
                   <div className="flex items-center gap-2">
                     <Sparkles className={`h-3.5 w-3.5 shrink-0 ${accentText}`} />
                     <h3 className="text-xs font-bold tracking-wide text-slate-100">
-                      Trang Bị &amp; Phong Vật Chí (PVC)
+                      {flavor === 'modern_life'
+                        ? 'Trang Phục, Thiết Bị & Phương Tiện Đang Dùng'
+                        : flavor === 'western_fantasy'
+                          ? 'Trang Bị, Thú Cưỡi & Thánh Vật Đang Dùng'
+                          : 'Trang Bị & Phong Vật Chí (PVC)'}
                     </h3>
                   </div>
                   <span className="text-[11px] font-medium text-slate-400 tabular-nums">

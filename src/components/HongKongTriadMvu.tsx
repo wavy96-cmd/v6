@@ -166,6 +166,7 @@ export const HongKongTriadMvu: React.FC<HongKongTriadMvuProps> = ({
 
   const territories = hk.territories || [];
   const businesses = hk.businesses || [];
+  const personalAssets = hk.personalAssets || [];
   const brothers = hk.brothers || [];
   const factions = hk.factions || [];
   const objectives = snapshot?.objectives || [];
@@ -207,7 +208,7 @@ export const HongKongTriadMvu: React.FC<HongKongTriadMvuProps> = ({
       id: 'turf',
       label: 'Địa Bàn',
       icon: MapPin,
-      badge: territories.length + businesses.length || undefined,
+      badge: territories.length + businesses.length + personalAssets.length || undefined,
     },
     {
       id: 'crew',
@@ -716,6 +717,36 @@ export const HongKongTriadMvu: React.FC<HongKongTriadMvuProps> = ({
                           </p>
                         )}
                       </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Personal Assets */}
+              <div className="rounded-xl border border-white/10 bg-[#111524] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-200">
+                    <Briefcase className="h-4 w-4 text-emerald-400" />
+                    Tài Sản Cá Nhân (Nhà Ở · Xe Sang · Đồng Hồ · Vàng Bạc)
+                  </div>
+                  <span className="text-[11px] font-semibold tabular-nums text-emerald-300">
+                    {personalAssets.length} món
+                  </span>
+                </div>
+
+                {personalAssets.length === 0 ? (
+                  <p className="mt-2 text-xs text-slate-400">
+                    Chưa ghi nhận tài sản cá nhân đứng tên riêng (căn hộ, biệt thự Mid-Levels, xe sang, đồng hồ Rolex, vàng thỏi/cổ phiếu).
+                  </p>
+                ) : (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {personalAssets.map((asset, idx) => (
+                      <span
+                        key={`${asset}-${idx}`}
+                        className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-100"
+                      >
+                        {asset}
+                      </span>
                     ))}
                   </div>
                 )}

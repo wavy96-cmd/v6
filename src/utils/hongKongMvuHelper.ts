@@ -159,6 +159,29 @@ export function sanitizeMvuHongKongMeta(
     cleanStr(raw.cashLabel, 60) ||
     (cashHkd !== undefined ? formatHkdAmount(cashHkd) : undefined);
 
+  const rawPersonalAssets =
+    raw.personalAssets ??
+    raw.taiSanCaNhan ??
+    raw.holdings ??
+    raw.valuables ??
+    raw.luxuryItems;
+  const personalAssets: string[] = [];
+  const seenPersonalAssets = new Set<string>();
+  const personalCandidates = Array.isArray(rawPersonalAssets)
+    ? rawPersonalAssets
+    : typeof rawPersonalAssets === 'string'
+      ? rawPersonalAssets.split(/[\n,;•|]+/)
+      : [];
+  for (const item of personalCandidates) {
+    const text = cleanStr(item, 90);
+    if (!text) continue;
+    const key = normalizeKey(text);
+    if (seenPersonalAssets.has(key)) continue;
+    seenPersonalAssets.add(key);
+    personalAssets.push(text);
+    if (personalAssets.length >= 12) break;
+  }
+
   const storyDate = cleanStr(raw.storyDate ?? raw.date ?? raw.timeLabel, 80) || undefined;
   const headline = cleanStr(raw.headline ?? raw.brief ?? raw.summary, 180) || undefined;
 
@@ -301,6 +324,7 @@ export function sanitizeMvuHongKongMeta(
     Boolean(streetAlias) ||
     Boolean(headline) ||
     cashHkd !== undefined ||
+    personalAssets.length > 0 ||
     territories.length > 0 ||
     businesses.length > 0 ||
     brothers.length > 0 ||
@@ -321,6 +345,7 @@ export function sanitizeMvuHongKongMeta(
     ...(brotherhoodLabel ? { brotherhoodLabel } : {}),
     ...(cashHkd !== undefined ? { cashHkd } : {}),
     ...(cashLabel ? { cashLabel } : {}),
+    ...(personalAssets.length > 0 ? { personalAssets } : {}),
     ...(storyDate ? { storyDate } : {}),
     ...(headline ? { headline } : {}),
     ...(territories.length > 0 ? { territories } : {}),
@@ -440,6 +465,18 @@ export function mergeMvuHongKongMeta(
       : {}),
     ...(cashHkd !== undefined ? { cashHkd } : {}),
     ...(cashLabel ? { cashLabel } : {}),
+    ...((inc.personalAssets && inc.personalAssets.length > 0) ||
+    (prev.personalAssets && prev.personalAssets.length > 0)
+      ? {
+          personalAssets: Array.from(
+            new Map(
+              [...(prev.personalAssets || []), ...(inc.personalAssets || [])].map(
+                (item) => [normalizeKey(item), item],
+              ),
+            ).values(),
+          ).slice(0, 12),
+        }
+      : {}),
     ...(inc.storyDate || prev.storyDate
       ? { storyDate: inc.storyDate || prev.storyDate }
       : {}),
